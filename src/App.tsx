@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { PageId, LiveDemoItem } from './types';
+import { NfcUser } from './types/nfc';
+import { nfcService } from './services/nfcService';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { FreeDemoModal } from './components/FreeDemoModal';
@@ -19,8 +21,30 @@ import { WebsitesPage } from './pages/WebsitesPage';
 import { UgcPage } from './pages/UgcPage';
 import { AutomationPage } from './pages/AutomationPage';
 import { OffersPage } from './pages/OffersPage';
+import { NfcProductPage } from './pages/NfcProductPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { AuthPage } from './pages/AuthPage';
+import { SetupPage } from './pages/SetupPage';
+import { PublicNfcProfileView } from './components/PublicNfcProfileView';
 
-const VALID_PAGES: PageId[] = ['home', 'services', 'products', 'demos', 'portfolio', 'pricing', 'about', 'contact', 'websites', 'ai-ugc', 'automation', 'offers'];
+const VALID_PAGES: PageId[] = [
+  'home', 
+  'services', 
+  'products', 
+  'demos', 
+  'portfolio', 
+  'pricing', 
+  'about', 
+  'contact', 
+  'websites', 
+  'ai-ugc', 
+  'automation', 
+  'offers',
+  'nfc',
+  'dashboard',
+  'login',
+  'setup'
+];
 
 const PAGE_TITLES: Record<PageId, string> = {
   home: 'High-Tech Enterprise | Smart Solutions • Digital Growth • WhatsApp AI & Automation',
@@ -35,6 +59,10 @@ const PAGE_TITLES: Record<PageId, string> = {
   'ai-ugc': 'AI UGC Video Ads from $20 for DTC Brands | High-Tech Enterprise',
   automation: 'n8n Workflow Automation & AI Agents | High-Tech Enterprise',
   offers: 'All Offers & Public Prices — Websites, AI UGC Ads & Automation | High-Tech Enterprise',
+  nfc: 'NFC Smart Business Platform • Digital Business Cards, Google Review Stands & Smart Rings | High-Tech Enterprise',
+  dashboard: 'Merchant NFC Profile & Hardware Management Portal | High-Tech Enterprise',
+  login: 'Merchant Authentication & NFC Card Activation | High-Tech Enterprise',
+  setup: 'Universal NFC Setup & Permanent 1-Click Card Binding | High-Tech Enterprise',
 };
 
 const PAGE_DESCRIPTIONS: Record<PageId, string> = {
@@ -46,15 +74,19 @@ const PAGE_DESCRIPTIONS: Record<PageId, string> = {
   pricing: 'Calculate your exact system deployment cost, Meta WhatsApp API fees, hosting and monthly subscriptions with our interactive TCO calculator.',
   about: 'Learn about High-Tech Enterprise BD Ltd., our engineering principles, Savar Dhaka headquarters, 99.98% SLA, and zero-trust security standards.',
   contact: 'Connect directly with our engineering team in Savar, Dhaka via WhatsApp (+880 1996-921149) or email (hightechenterprisebd@gmail.com).',
-  websites: 'High-converting landing pages (from $300) and business websites (from $700) for DTC and e-commerce brands. Designed to convert, built for speed.',
+  websites: 'High-Converting landing pages (from $300) and business websites (from $700) for DTC and e-commerce brands. Designed to convert, built for speed.',
   'ai-ugc': 'AI UGC video ads for DTC brands from $20. Creator-style product videos made with AI — no shoot, no creator fees, 48-hour delivery.',
   automation: 'n8n workflow automation, AI agent deployment, and CRM sync for agencies and service businesses. Free automation audit.',
   offers: 'Every High-Tech Enterprise offer on one page: websites from $700, landing pages from $300, AI UGC video ads from $20, Fiverr packages, and automation with a free audit.',
+  nfc: 'Explore 4 core NFC Smart form factors: NFC Business Cards, Google Review Counter Stands, Social Share Cards, and Smart Rings. 1-tap contact sharing with zero apps required.',
+  dashboard: 'Manage your NFC profiles, edit phonebook vCards, redirect Google Reviews, customize social links, and inspect real-time tap analytics.',
+  login: 'Access your High-Tech Enterprise merchant account or activate a blank NFC card with unique hardware UID and PIN.',
+  setup: 'Scan your physical box QR code to register your account, build your digital profile, and 1-click permanently bind your blank NFC smart card.',
 };
 
 // Helper function to sync SEO, OpenGraph & Canonical tags dynamically
-function syncMetaTags(page: PageId) {
-  const title = PAGE_TITLES[page] || PAGE_TITLES.home;
+function syncMetaTags(page: PageId, customTitle?: string) {
+  const title = customTitle || PAGE_TITLES[page] || PAGE_TITLES.home;
   const description = PAGE_DESCRIPTIONS[page] || PAGE_DESCRIPTIONS.home;
   const canonicalUrl = page === 'home' 
     ? 'https://hightechenterprise.xyz/' 
@@ -85,6 +117,8 @@ function syncMetaTags(page: PageId) {
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageId>('home');
+  const [activeNfcSlug, setActiveNfcSlug] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<NfcUser | null>(() => nfcService.getCurrentUser());
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
   const [activeLiveDemo, setActiveLiveDemo] = useState<LiveDemoItem | null>(null);
   const [isEmailCollectorOpen, setIsEmailCollectorOpen] = useState(false);
@@ -120,52 +154,63 @@ export default function App() {
     }
   };
 
-  // Helper to extract clean page slug from current window location without #
-  const resolvePageFromUrl = useCallback((): PageId => {
-    // 1. Check pathname first (clean URL slug format: /services, /products, /portfolio, /demos, etc.)
-    const pathnameSlug = window.location.pathname.replace(/^\/+|\/+$/g, '').trim().toLowerCase();
+  // Resolve current route: static page vs dynamic NFC profile slug
+  const resolveRoute = useCallback((): { page: PageId; nfcSlug: string | null } => {
+    const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '').trim().toLowerCase();
 
-    if (VALID_PAGES.includes(pathnameSlug as PageId)) {
-      return pathnameSlug as PageId;
-    }
-
-    // 2. If pathname is root, check if there's any legacy hash (e.g. #services, #portfolio) to cleanly migrate
-    if (!pathnameSlug || pathnameSlug === 'home') {
+    // 1. Root / Home
+    if (!rawPath || rawPath === 'home') {
       const hashSlug = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
       if (VALID_PAGES.includes(hashSlug as PageId)) {
-        // Strip # completely from URL and replace with clean path
         const cleanPath = hashSlug === 'home' ? '/' : `/${hashSlug}`;
         window.history.replaceState({ page: hashSlug }, '', cleanPath);
-        return hashSlug as PageId;
+        return { page: hashSlug as PageId, nfcSlug: null };
       }
       if (window.location.hash) {
-        // Clear any orphaned hash like #
         window.history.replaceState(null, '', '/');
       }
-      return 'home';
+      return { page: 'home', nfcSlug: null };
     }
 
-    return 'home';
+    // 2. Known static applet page
+    if (VALID_PAGES.includes(rawPath as PageId)) {
+      return { page: rawPath as PageId, nfcSlug: null };
+    }
+
+    // 3. Dynamic NFC profile slug (e.g., /avimistry, /urban-beast-review, /aumecho, /smartring-vip, /HTC-BLANK-1001)
+    return { page: 'nfc', nfcSlug: rawPath };
   }, []);
 
-  // Sync state with clean path slugs on mount & browser back/forward (popstate)
+  // Sync state on initial mount & browser back/forward buttons
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
 
-    const initialPage = resolvePageFromUrl();
-    setCurrentPage(initialPage);
-    syncMetaTags(initialPage);
+    const route = resolveRoute();
+    if (route.nfcSlug) {
+      setActiveNfcSlug(route.nfcSlug);
+      syncMetaTags('nfc', `${route.nfcSlug} | NFC Smart Business Profile • High-Tech Enterprise`);
+    } else {
+      setActiveNfcSlug(null);
+      setCurrentPage(route.page);
+      syncMetaTags(route.page);
+    }
 
     if (!window.location.hash) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
 
     const handlePopState = () => {
-      const page = resolvePageFromUrl();
-      setCurrentPage(page);
-      syncMetaTags(page);
+      const r = resolveRoute();
+      if (r.nfcSlug) {
+        setActiveNfcSlug(r.nfcSlug);
+        syncMetaTags('nfc', `${r.nfcSlug} | NFC Smart Business Profile • High-Tech Enterprise`);
+      } else {
+        setActiveNfcSlug(null);
+        setCurrentPage(r.page);
+        syncMetaTags(r.page);
+      }
       if (!window.location.hash) {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       }
@@ -173,21 +218,32 @@ export default function App() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [resolvePageFromUrl]);
+  }, [resolveRoute]);
 
-  // Clean navigation using HTML5 pushState (no # in url slugs)
+  // Clean navigation using HTML5 pushState
   const handleNavigate = (page: PageId) => {
+    setActiveNfcSlug(null);
     setCurrentPage(page);
     syncMetaTags(page);
 
     const targetPath = page === 'home' ? '/' : `/${page}`;
     
-    // Only push state if path differs or if a hash is still present
     if (window.location.pathname !== targetPath || window.location.hash) {
       window.history.pushState({ page }, '', targetPath);
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLoginSuccess = (user: NfcUser) => {
+    setCurrentUser(user);
+    handleNavigate('dashboard');
+  };
+
+  const handleLogout = () => {
+    nfcService.logout();
+    setCurrentUser(null);
+    handleNavigate('home');
   };
 
   const openDemoModal = () => setIsDemoModalOpen(true);
@@ -196,6 +252,16 @@ export default function App() {
   const launchLiveDemo = (demo: LiveDemoItem) => {
     setActiveLiveDemo(demo);
   };
+
+  // If viewing a dynamic NFC profile, render the profile view directly
+  if (activeNfcSlug) {
+    return (
+      <PublicNfcProfileView 
+        slug={activeNfcSlug} 
+        onNavigateHome={() => handleNavigate('home')} 
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#07090E] text-slate-100 selection:bg-[#FF6B00] selection:text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
@@ -214,6 +280,35 @@ export default function App() {
             onOpenDemoModal={openDemoModal}
             onNavigate={handleNavigate}
             onLaunchLiveDemo={launchLiveDemo}
+          />
+        )}
+
+        {currentPage === 'nfc' && (
+          <NfcProductPage
+            onNavigate={handleNavigate}
+            onOpenDemoModal={openDemoModal}
+          />
+        )}
+
+        {currentPage === 'dashboard' && (
+          <DashboardPage
+            currentUser={currentUser}
+            onNavigate={handleNavigate}
+            onLogout={handleLogout}
+          />
+        )}
+
+        {currentPage === 'login' && (
+          <AuthPage
+            onNavigate={handleNavigate}
+            onLoginSuccess={handleLoginSuccess}
+          />
+        )}
+
+        {currentPage === 'setup' && (
+          <SetupPage
+            onNavigate={handleNavigate}
+            onLoginSuccess={handleLoginSuccess}
           />
         )}
 
@@ -318,7 +413,7 @@ export default function App() {
         />
       )}
 
-      {/* 10-Second Timed Email Collector Popup */}
+      {/* 45-Second Timed Email Collector Popup */}
       <EmailCollectorModal
         isOpen={isEmailCollectorOpen}
         onClose={handleCloseEmailCollector}

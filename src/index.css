@@ -2,25 +2,46 @@
 
 @layer base {
   :root {
+    --background: 224 71% 4%;
+    --foreground: 210 40% 98%;
+    --card: 224 50% 7%;
+    --card-foreground: 210 40% 98%;
+    --popover: 224 50% 7%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 25 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 224 35% 14%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 224 35% 12%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 25 95% 53%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 224 35% 16%;
+    --input: 224 35% 16%;
+    --ring: 25 100% 50%;
+    --radius: 0.75rem;
+
     --brand-orange: #FF6B00;
     --brand-orange-light: #FF8A33;
     --brand-orange-dark: #D45500;
-    --dark-bg: #07090E;
-    --dark-surface: #0E131F;
-    --dark-surface-2: #141B2D;
-    --dark-border: rgba(255, 255, 255, 0.08);
+  }
+
+  * {
+    border-color: hsl(var(--border) / 0.6);
   }
 
   body {
     background-color: #07090E;
-    color: #E2E8F0;
+    color: #F1F5F9;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Cyber grid background */
+/* Subtle sleek grid background */
 .bg-cyber-grid {
-  background-size: 40px 40px;
+  background-size: 48px 48px;
   background-image: 
     linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
@@ -33,15 +54,15 @@
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: #07090E;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1F293D;
-  border-radius: 4px;
+  background: #1E293B;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #FF6B00;
@@ -55,4 +76,3 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-

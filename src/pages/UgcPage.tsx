@@ -1,6 +1,24 @@
 import React from 'react';
 import { PageId } from '../types';
-import { ArrowRight, Check, Video, Link2, Clapperboard, Rocket, Star, MessageCircle, Sparkles, Mic, Layers, Timer } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '../components/ui/accordion';
+import { 
+  ArrowRight, 
+  Check, 
+  Video, 
+  Link2, 
+  Clapperboard, 
+  Rocket, 
+  Star, 
+  MessageCircle, 
+  Sparkles, 
+  Mic, 
+  Layers, 
+  Timer, 
+  Play 
+} from 'lucide-react';
 
 interface UgcPageProps {
   onNavigate: (page: PageId) => void;
@@ -30,7 +48,7 @@ const PLANS = [
     unit: 'per 60-second video',
     blurb: 'Longer storytelling for hero placements and landing pages.',
     features: ['60-second video', 'Script + hook development', 'Vertical + square formats', '2 revision rounds'],
-    cta: 'Order the signature spot',
+    cta: 'Order signature spot',
   },
 ];
 
@@ -59,38 +77,45 @@ const FAQS = [
 
 export const UgcPage: React.FC<UgcPageProps> = ({ onNavigate }) => {
   return (
-    <div>
+    <div className="space-y-20 pb-20">
       {/* Hero */}
-      <section className="relative px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-10 pb-20 overflow-hidden">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[380px] bg-[#FF6B00]/12 blur-[130px] rounded-full pointer-events-none" />
+      <section className="relative px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-6 overflow-hidden">
         <div className="relative grid lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#FF6B00]/40 bg-[#FF6B00]/10 text-[#FF6B00] text-sm font-semibold mb-6">
-              <Video className="w-4 h-4" /> AI UGC Video Ads
-            </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]">
+          <div className="space-y-6">
+            <Badge variant="default" className="py-1 px-3.5">
+              <Video className="w-3.5 h-3.5 text-[#FF8A33]" />
+              <span>AI UGC Video Ads</span>
+            </Badge>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white font-['Outfit',sans-serif] leading-[1.08]">
               UGC ads that stop<br />the scroll.<br />
-              <span className="bg-gradient-to-r from-[#FF6B00] to-[#FFB25E] bg-clip-text text-transparent">Crafted by AI.</span>
+              <span className="bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#FFB25E] bg-clip-text text-transparent">
+                Crafted by AI.
+              </span>
             </h1>
-            <p className="mt-6 text-lg text-slate-400 max-w-lg">
+            <p className="text-base sm:text-lg text-slate-300 max-w-lg leading-relaxed">
               Creator-style product videos for DTC brands — photorealistic presenters,
-              scripts in your voice, delivered in 48 hours. From <span className="text-white font-semibold">$20 a video</span>.
+              scripts in your voice, delivered in 48 hours. From <span className="text-white font-bold">$20 a video</span>.
             </p>
-            <div className="mt-8 flex flex-col sm:flex-row gap-4">
-              <button
+            <div className="flex flex-col sm:flex-row gap-3.5 pt-2">
+              <Button
+                size="lg"
+                variant="default"
                 onClick={() => onNavigate('contact')}
-                className="px-8 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-[#FF6B00]/25"
+                className="font-bold shadow-lg shadow-[#FF6B00]/25"
               >
-                Start with a $20 video <ArrowRight className="w-5 h-5" />
-              </button>
-              <button
+                <span>Start with a $20 video</span>
+                <ArrowRight className="w-4 h-4 ml-1" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
                 onClick={() => onNavigate('websites')}
-                className="px-8 py-3.5 rounded-xl border border-slate-700 hover:border-[#FF6B00] font-bold transition"
+                className="border-white/10"
               >
-                Pair it with a landing page
-              </button>
+                <span>Pair with a landing page</span>
+              </Button>
             </div>
-            <div className="mt-8 flex items-center gap-3 text-sm text-slate-400">
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-400">
               <div className="flex">
                 {[...Array(5)].map((_, i) => (
                   <Star key={i} className="w-4 h-4 fill-[#FF6B00] text-[#FF6B00]" />
@@ -100,23 +125,28 @@ export const UgcPage: React.FC<UgcPageProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* Phone mockup */}
+          {/* Interactive Phone mockup */}
           <div className="hidden lg:flex justify-center">
-            <div className="relative w-[270px] h-[560px] rounded-[2.5rem] border border-slate-700 bg-slate-900/80 p-3 shadow-2xl shadow-black/60">
-              <div className="w-full h-full rounded-[2rem] bg-gradient-to-b from-[#1a1208] via-[#0d0a06] to-[#07090E] border border-slate-800 flex flex-col items-center justify-center gap-4 p-6 text-center overflow-hidden relative">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-40 bg-[#FF6B00]/20 blur-[80px] rounded-full" />
-                <div className="w-16 h-16 rounded-full bg-[#FF6B00]/15 border border-[#FF6B00]/40 flex items-center justify-center">
-                  <Video className="w-7 h-7 text-[#FF6B00]" />
+            <div className="relative w-[280px] h-[580px] rounded-[2.5rem] border border-white/15 bg-slate-950 p-3 shadow-2xl shadow-black/80">
+              <div className="w-full h-full rounded-[2rem] bg-gradient-to-b from-[#1a1208] via-[#0d0a06] to-[#07090E] border border-white/10 flex flex-col items-center justify-center gap-4 p-6 text-center overflow-hidden relative">
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-[#FF6B00]/25 blur-[90px] rounded-full pointer-events-none" />
+                <div className="w-16 h-16 rounded-2xl bg-[#FF6B00]/20 border border-[#FF6B00]/40 flex items-center justify-center shadow-lg shadow-[#FF6B00]/20">
+                  <Video className="w-7 h-7 text-[#FF8A33]" />
                 </div>
-                <p className="text-sm font-bold text-white relative">AI Creator</p>
-                <p className="text-xs text-slate-400 relative">"This serum changed<br />my mornings…"</p>
+                <Badge variant="default" className="text-xs font-mono">
+                  Photorealistic AI Creator
+                </Badge>
+                <p className="text-sm font-semibold text-white relative">
+                  "This product completely changed how we work..."
+                </p>
                 <div className="flex gap-1.5 relative">
                   <span className="w-8 h-1.5 rounded-full bg-[#FF6B00]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-700" />
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-700" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-700" />
                 </div>
-                <p className="text-[11px] text-slate-500 relative mt-2">9:16 · Captions on · Brand voice</p>
+                <p className="text-[11px] text-slate-400 relative mt-2 font-mono">
+                  9:16 Vertical • Captions • 48h Turnaround
+                </p>
               </div>
             </div>
           </div>
@@ -124,141 +154,139 @@ export const UgcPage: React.FC<UgcPageProps> = ({ onNavigate }) => {
       </section>
 
       {/* Samples */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center">Watch real AI creators</h2>
-        <p className="text-slate-400 text-center mt-3 max-w-xl mx-auto">
-          Every video below was made by our AI UGC engine — no shoot, no actors, no studio.
-        </p>
-        <div className="mt-10 grid sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="text-center space-y-3 mb-10">
+          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+            Watch real AI creators
+          </h2>
+          <p className="text-slate-400 max-w-xl mx-auto text-sm sm:text-base">
+            Every sample below was generated by our AI UGC engine — zero studio shoots, zero actor scheduling delays.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/40">
-              <img
-                src={`/samples/ugc-creator-${i}.jpg`}
-                alt={`AI-generated creator ${i} holding a product`}
-                loading="lazy"
-                className="w-full aspect-[9/16] object-cover bg-black"
-              />
-              <div className="p-4 flex items-center justify-between">
-                <span className="text-sm font-semibold text-slate-200">AI Creator {i}</span>
-                <span className="text-xs px-2.5 py-1 rounded-full bg-[#FF6B00]/15 text-[#FF6B00] font-semibold">100% AI</span>
+            <Card key={i} glow className="overflow-hidden p-0 border-white/10">
+              <div className="relative aspect-[9/16] w-full bg-slate-950 overflow-hidden">
+                <img
+                  src={`/samples/ugc-creator-${i}.jpg`}
+                  alt={`AI-generated creator ${i} holding a product`}
+                  loading="lazy"
+                  className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                />
+                <div className="absolute top-3 right-3">
+                  <Badge variant="default" className="text-[10px] font-bold backdrop-blur-md">
+                    100% AI
+                  </Badge>
+                </div>
               </div>
-            </div>
+              <div className="p-4 flex items-center justify-between border-t border-white/5">
+                <span className="text-sm font-bold text-white">AI Creator Sample {i}</span>
+                <span className="text-xs text-slate-400 font-mono">9:16 Vertical</span>
+              </div>
+            </Card>
           ))}
         </div>
       </section>
 
-      {/* Craft */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center">Why it performs</h2>
-        <p className="text-slate-400 text-center mt-3 max-w-xl mx-auto">The format buyers trust, produced at a speed and cost humans can't match.</p>
-        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* Craft / Why it performs */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="text-center space-y-3 mb-10">
+          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+            Why AI UGC outperforms human shoots
+          </h2>
+          <p className="text-slate-400 text-sm sm:text-base max-w-xl mx-auto">
+            The high-converting format buyers trust, produced at a fraction of human cost.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {CRAFT.map((c) => (
-            <div key={c.title} className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 hover:border-[#FF6B00]/40 transition">
-              <div className="w-11 h-11 rounded-xl bg-[#FF6B00]/15 flex items-center justify-center mb-4">
-                <c.icon className="w-5 h-5 text-[#FF6B00]" />
+            <Card key={c.title} glow className="p-6">
+              <div className="w-10 h-10 rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/30 flex items-center justify-center mb-4">
+                <c.icon className="w-5 h-5 text-[#FF8A33]" />
               </div>
-              <h3 className="text-lg font-bold">{c.title}</h3>
-              <p className="text-slate-400 text-sm mt-2">{c.text}</p>
-            </div>
+              <h3 className="font-bold text-base text-white font-['Outfit',sans-serif]">{c.title}</h3>
+              <p className="text-xs text-slate-400 mt-2 leading-relaxed">{c.text}</p>
+            </Card>
           ))}
         </div>
       </section>
 
-      {/* Use cases */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto py-8">
-        <div className="flex flex-wrap justify-center gap-3">
-          {USE_CASES.map((u) => (
-            <span key={u} className="px-5 py-2.5 rounded-full border border-slate-800 bg-slate-900/40 text-sm text-slate-300">
-              {u}
-            </span>
-          ))}
+      {/* Pricing with shadcn Card */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="text-center space-y-3 mb-10">
+          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+            Simple pricing, serious volume
+          </h2>
+          <p className="text-slate-400 text-sm">Start with a single spot. Scale to a full pack when it converts.</p>
         </div>
-      </section>
-
-      {/* Pricing */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center">Simple pricing, serious volume</h2>
-        <p className="text-slate-400 text-center mt-3">Start with one. Scale when it converts.</p>
-        <div className="mt-10 grid md:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-3 gap-6">
           {PLANS.map((p) => (
-            <div
+            <Card
               key={p.name}
-              className={`rounded-2xl p-8 border ${p.featured ? 'border-[#FF6B00] bg-gradient-to-b from-[#FF6B00]/10 to-transparent' : 'border-slate-800 bg-slate-900/40'} flex flex-col`}
+              glow
+              className={`flex flex-col justify-between ${
+                p.featured ? 'border-[#FF6B00]/70 bg-gradient-to-b from-[#FF6B00]/10 via-[#0C101C] to-[#0C101C]' : ''
+              }`}
             >
-              {p.featured && (
-                <span className="self-start px-3 py-1 rounded-full bg-[#FF6B00] text-white text-xs font-bold mb-4">MOST BRANDS START HERE</span>
-              )}
-              <h3 className="text-xl font-bold">{p.name}</h3>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-4xl font-extrabold">{p.price}</span>
-              </div>
-              <div className="text-slate-500 text-sm">{p.unit}</div>
-              <p className="mt-3 text-slate-400 text-sm">{p.blurb}</p>
-              <ul className="mt-6 space-y-3 flex-1">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2 text-sm text-slate-300">
-                    <Check className="w-4 h-4 text-[#FF6B00] mt-0.5 shrink-0" /> {f}
-                  </li>
-                ))}
-              </ul>
-              <button
-                onClick={() => onNavigate('contact')}
-                className={`mt-8 w-full py-3 rounded-xl font-bold transition ${p.featured ? 'bg-[#FF6B00] hover:bg-[#e65f00] text-white shadow-lg shadow-[#FF6B00]/25' : 'border border-slate-700 hover:border-[#FF6B00]'}`}
-              >
-                {p.cta}
-              </button>
-            </div>
-          ))}
-        </div>
-        <p className="text-center text-slate-500 text-sm mt-6">Every tier includes revision rounds. You approve every frame before it ships.</p>
-      </section>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <CardTitle className="text-xl">{p.name}</CardTitle>
+                  {p.featured && (
+                    <Badge variant="default" className="text-[10px] font-bold">
+                      MOST BRANDS START HERE
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-baseline gap-2 pt-2">
+                  <span className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+                    {p.price}
+                  </span>
+                  <span className="text-slate-400 text-xs font-mono">{p.unit}</span>
+                </div>
+                <CardDescription className="pt-2 text-xs sm:text-sm">{p.blurb}</CardDescription>
+              </CardHeader>
 
-      {/* Process */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center">From link to launch in 48 hours</h2>
-        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {STEPS.map((s, i) => (
-            <div key={s.title} className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
-              <div className="w-11 h-11 rounded-xl bg-[#FF6B00]/15 flex items-center justify-center mb-4">
-                <s.icon className="w-5 h-5 text-[#FF6B00]" />
-              </div>
-              <div className="text-xs font-bold text-slate-500">STEP {i + 1}</div>
-              <h3 className="text-lg font-bold mt-1">{s.title}</h3>
-              <p className="text-slate-400 text-sm mt-2">{s.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+              <CardContent className="space-y-3">
+                <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider pt-2 border-t border-white/5">
+                  Package includes
+                </div>
+                <ul className="space-y-2.5">
+                  {p.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2.5 text-xs text-slate-300">
+                      <Check className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
 
-      {/* FAQ */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center mb-10">Questions, answered</h2>
-        <div className="space-y-4">
-          {FAQS.map((f) => (
-            <details key={f.q} className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 group">
-              <summary className="font-bold cursor-pointer list-none flex justify-between items-center gap-4">
-                {f.q}
-                <span className="text-[#FF6B00] text-xl group-open:rotate-45 transition shrink-0">+</span>
-              </summary>
-              <p className="text-slate-400 text-sm mt-3">{f.a}</p>
-            </details>
+              <CardFooter className="pt-4">
+                <Button
+                  variant={p.featured ? 'default' : 'outline'}
+                  className="w-full font-bold"
+                  onClick={() => onNavigate('contact')}
+                >
+                  <span>{p.cta}</span>
+                </Button>
+              </CardFooter>
+            </Card>
           ))}
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16 pb-24">
-        <div className="relative rounded-3xl border border-[#FF6B00]/30 bg-gradient-to-b from-[#FF6B00]/10 to-transparent p-12 text-center overflow-hidden">
-          <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-[500px] h-[200px] bg-[#FF6B00]/15 blur-[100px] rounded-full pointer-events-none" />
-          <h2 className="relative text-3xl sm:text-4xl font-extrabold">Your next best-performing ad<br />could cost $20.</h2>
-          <p className="relative text-slate-400 mt-4 max-w-xl mx-auto">One video, 48 hours, zero risk. See what your product looks like as a scroll-stopping ad.</p>
-          <button
-            onClick={() => onNavigate('contact')}
-            className="relative mt-8 px-8 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold transition inline-flex items-center gap-2 shadow-lg shadow-[#FF6B00]/25"
-          >
-            <MessageCircle className="w-5 h-5" /> Start my $20 video
-          </button>
-        </div>
+      {/* FAQ with shadcn Accordion */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto">
+        <h2 className="text-3xl sm:text-4xl font-black text-center text-white font-['Outfit',sans-serif] mb-8">
+          AI UGC FAQ
+        </h2>
+        <Accordion type="single" collapsible className="w-full">
+          {FAQS.map((f, i) => (
+            <AccordionItem key={i} value={`ugc-faq-${i}`}>
+              <AccordionTrigger>{f.q}</AccordionTrigger>
+              <AccordionContent>{f.a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       </section>
     </div>
   );

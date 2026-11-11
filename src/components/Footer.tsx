@@ -151,6 +151,17 @@ export const Footer: React.FC<FooterProps> = ({ onOpenDemoModal, onNavigate }) =
                 </button>
               </li>
               <li>
+                <button onClick={() => handleNav('nfc')} className="hover:text-[#FFA149] transition-colors text-left cursor-pointer font-semibold text-slate-200 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00]"></span>
+                  <span>{language === 'bn' ? 'এনএফসি স্মার্ট প্ল্যাটফর্ম' : 'NFC Smart Platform'}</span>
+                </button>
+              </li>
+              <li>
+                <button onClick={() => handleNav('dashboard')} className="hover:text-white transition-colors text-left cursor-pointer text-[11px] text-slate-400">
+                  {language === 'bn' ? 'এনএফসি কার্ড ম্যানেজমেন্ট পোর্টাল' : 'NFC Card Merchant Portal'}
+                </button>
+              </li>
+              <li>
                 <button 
                   onClick={() => handleNav('demos')} 
                   className="text-[#FF8A33] hover:underline font-bold flex items-center gap-1 cursor-pointer"

@@ -64,7 +64,24 @@ export interface OfficeLocation {
   timezone: string;
 }
 
-export type PageId = 'home' | 'services' | 'products' | 'demos' | 'portfolio' | 'pricing' | 'about' | 'contact' | 'websites' | 'ai-ugc' | 'automation' | 'offers';
+export type PageId = 
+  | 'home' 
+  | 'services' 
+  | 'products' 
+  | 'demos' 
+  | 'portfolio' 
+  | 'pricing' 
+  | 'about' 
+  | 'contact' 
+  | 'websites' 
+  | 'ai-ugc' 
+  | 'automation' 
+  | 'offers'
+  | 'nfc'
+  | 'dashboard'
+  | 'login'
+  | 'setup';
+
 
 export interface LiveDemoItem {
   id: string;

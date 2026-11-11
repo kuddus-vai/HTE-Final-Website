@@ -1,0 +1,6 @@
+{
+  "summary":  "Implementation plan for the Universal Onboarding Portal (/setup) and 1-Click Permanent NFC Card Binding system. Allows High-Tech Enterprise to print a single, standardized universal QR code on all physical packaging. Clients create their profile via /setup, and on first tap of the physical card, 1-click bind it permanently to their account with zero custom printed paperwork. Includes Supabase schema locks, instant URL resolution, and self-editing management.",
+  "updatedAt":  "2026-11-10T08:10:14.888440613Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

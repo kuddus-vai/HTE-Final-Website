@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { SERVICES_DATA, COMPANY_INFO } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './ui/card';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 import { 
   MessageSquareCode, 
   Globe, 
@@ -11,7 +14,8 @@ import {
   ArrowRight, 
   CheckCircle2, 
   Sparkles,
-  Zap
+  Zap,
+  Check
 } from 'lucide-react';
 
 interface ServicesSectionProps {
@@ -23,12 +27,12 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onOpenDemoModa
   const { language } = useLanguage();
 
   const iconMap: Record<string, React.ReactNode> = {
-    MessageSquareCode: <MessageSquareCode className="w-6 h-6 text-[#FF7A00]" />,
-    Globe: <Globe className="w-6 h-6 text-zinc-300 group-hover:text-[#FF7A00] transition-colors" />,
-    Workflow: <Workflow className="w-6 h-6 text-zinc-300 group-hover:text-[#FF7A00] transition-colors" />,
-    ShoppingBag: <ShoppingBag className="w-6 h-6 text-zinc-300 group-hover:text-[#FF7A00] transition-colors" />,
-    ShieldCheck: <ShieldCheck className="w-6 h-6 text-zinc-300 group-hover:text-[#FF7A00] transition-colors" />,
-    Cpu: <Cpu className="w-6 h-6 text-zinc-300 group-hover:text-[#FF7A00] transition-colors" />
+    MessageSquareCode: <MessageSquareCode className="w-5 h-5 text-[#FF8A33]" />,
+    Globe: <Globe className="w-5 h-5 text-cyan-400" />,
+    Workflow: <Workflow className="w-5 h-5 text-purple-400" />,
+    ShoppingBag: <ShoppingBag className="w-5 h-5 text-amber-400" />,
+    ShieldCheck: <ShieldCheck className="w-5 h-5 text-emerald-400" />,
+    Cpu: <Cpu className="w-5 h-5 text-[#FF8A33]" />
   };
 
   const bnServicesData: Record<string, {
@@ -79,210 +83,167 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onOpenDemoModa
       tagline: 'শপিফাই, উকমার্স ও কাস্টম চেকআউট সিস্টেম',
       description: 'ইনভেন্টরি, অর্ডার এবং পেমেন্ট গেটওয়ের (বিকাশ, নগদ, এসএসএলকমার্জ) সাথে পাঠাও, স্টেডফাস্ট ও রেডএক্স কুরিয়ার এপিআইয়ের সরাসরি সংযোগ।',
       features: [
-        'রিয়েল-টাইম মাল্টি-ব্রাঞ্চ স্টক ও ইনভেন্টরি সিঙ্ক',
-        'হোয়াটসঅ্যাপে অ্যাবান্ডন্ড কার্ট রিকভারি (২৮% রিকভারি রেট)',
-        'ওটিপি ভেরিফিকেশন সহ সরাসরি অর্ডার কনফার্মেশন',
-        'অটোমেটেড রিটার্ন ও কুরিয়ার পার্সেল ট্র্যাকিং'
+        'পাঠাও ও স্টেডফাস্ট পার্সেল বুকিং সম্পূর্ণ অটোমেটেড',
+        'ওয়েব ও ফিজিক্যাল দোকানের মধ্যে রিয়েল-টাইম ইনভেন্টরি সিঙ্ক',
+        'বিকাশ, নগদ ও কার্ড গেটওয়ে পেমেন্ট রেকনসিলিয়েশন',
+        'অর্ডার নিশ্চিত হওয়ার পর তাৎক্ষণিক হোয়াটসঅ্যাপে কনফার্মেশন'
       ],
-      metrics: '২৮% পর্যন্ত হারানো কার্ট রিকভারি'
+      metrics: '০ ওভারসেলিং ও নিমেষে পার্সেল বুকিং'
     },
-    'enterprise-resilience': {
-      title: 'এন্টারপ্রাইজ সিকিউরিটি ও রেজিলিয়েন্স',
-      tagline: 'অটোমেশনের জন্য প্রয়োজন সর্বোচ্চ বিশ্বাস ও নিরাপত্তা',
-      description: 'আপনার প্রতিটি ইন্টারনাল ডেটাবেস এবং কাস্টমার পোর্টালের জন্য জিরো-ট্রাস্ট অ্যাক্সেস কন্ট্রোল ও এন্ড-টু-এন্ড এনক্রিপশন।',
+    'ai-agents': {
+      title: 'অটোনোমাস এআই এজেন্টস ও ইন্টারনাল টুলস',
+      tagline: 'আপনার কোম্পানির জন্য কাস্টম ট্রেইন্ড এআই ব্রেন',
+      description: 'আপনার নিজস্ব বিজনেস ডকুমেন্টেশন, ইনভয়েস ও পলিসির উপর ট্রেইন্ড প্রাইভেট এলএলএম যা কর্মচারীদের প্রশ্ন সমাধান ও ডেটা প্রসেসিং করে।',
       features: [
-        'রেস্ট এবং ট্রানজিটে সম্পূর্ণ এন্ড-টু-এন্ড ডেটা এনক্রিপশন',
-        'রেট-লিমিটিং ও ডিডস সুরক্ষা সহ জিরো-ট্রাস্ট এপিআই সিকিউরিটি',
-        'নিখুঁত অডিট লগিং এবং টেম্পার-প্রুফ ইভেন্ট স্ট্রিম',
-        'কঠোর ডেটা প্রাইভেসি স্ট্যান্ডার্ড ও সুরক্ষা নিশ্চিতকরণ'
+        'কোম্পানির নিজস্ব নলেজ বেসের উপর প্রাইভেট আরএজি সিস্টেম',
+        'কাস্টম ইন্টারনাল অ্যাডমিন ও অপারেশনাল কন্ট্রোল ড্যাশবোর্ড',
+        'স্বয়ংক্রিয় ডকুমেন্ট রিডিং, ডেটা এক্সট্রাকশন ও পিডিএফ জেনারেশন',
+        'রোবোটিক প্রসেস অটোমেশন (RPA) ও ডাটা পাইপলাইন'
       ],
-      metrics: 'জিরো-ট্রাস্ট সুরক্ষিত আর্কিটেকচার'
+      metrics: '১০ গুণ দ্রুত ডেটা প্রসেসিং গতি'
     },
-    'full-stack-intelligence': {
-      title: 'ফুল-স্ট্যাক ক্লাউড ও এআই ইন্টেলিজেন্স',
-      tagline: '২০২৬ সালের আধুনিক টেকনোলজি স্ট্যাকের ওপর নির্মিত',
-      description: 'লো-লেটেন্সি এজ ডেটাবেস, সার্ভারলেস ক্লাউড আর্কিটেকচার এবং কাস্টম এলএলএম মাইক্রোসার্ভিসের মাধ্যমে বিশ্বমানের পারফরম্যান্স।',
+    'security-compliance': {
+      title: 'এন্টারপ্রাইজ জিরো-ট্রাস্ট সাইবার সিকিউরিটি',
+      tagline: 'কখনোই বিশ্বাস করবেন না, সর্বদা যাচাই করবেন',
+      description: 'এন্টারপ্রাইজ-গ্রেড সাইবার সুরক্ষা, ওয়েব অ্যাপ্লিকেশন ফায়ারওয়াল (WAF), ডিডস প্রটেকশন ও ডেটা এনক্রিপশন যাতে আপনার ডেটা কখনো ফাঁস না হয়।',
       features: [
-        'লো-লেটেন্সি এজ ডেটাবেস রাউটিং ও ক্যাশিং সিস্টেম',
-        'কাস্টম এআই এজেন্ট ও আরএজি ডকুমেন্ট সার্চ',
-        'টিমের জন্য অটোমেটেড ডেইলি ওয়ার্কফ্লো অপ্টিমাইজার',
-        'রিয়েল-টাইম অ্যানালিটিক্স ড্যাশবোর্ড ও কেপিআই অ্যালার্ট'
+        'ডিডস (DDoS) প্রটেকশন ও ক্লাউডফ্লেয়ার এন্টারপ্রাইজ ডব্লিউএএফ',
+        'এন্ড-টু-এন্ড ডেটা এনক্রিপশন ও সিকিউর সেশন ম্যানেজমেন্ট',
+        'রো-লেভেল সিকিউরিটি ও আইডেন্টিটি অ্যাক্সেস কন্ট্রোল (RBAC)',
+        'রেগুলার সিকিউরিটি অডিট ও ভলনারেবিলিটি স্ক্যানিং'
       ],
-      metrics: '৯৯.৯৮% মিশন-ক্রিটিক্যাল আপটাইম এসএলএ'
+      metrics: '৯৯.৯৮% সুরক্ষিত আপটাইম গ্যারান্টি'
     }
   };
 
-  const filteredServices = selectedCategory === 'all' 
-    ? SERVICES_DATA 
-    : SERVICES_DATA.filter(s => s.category === selectedCategory);
-
-  const categories = language === 'bn' ? [
-    { id: 'all', label: 'সকল সার্ভিস' },
-    { id: 'automation', label: 'হোয়াটসঅ্যাপ ও এআই অটোমেশন' },
-    { id: 'web', label: 'হাই-স্পিড ওয়েবসাইট' },
-    { id: 'crm', label: 'সিআরএম ও অটোমেশন' },
-    { id: 'security', label: 'এন্টারপ্রাইজ সিকিউরিটি' }
-  ] : [
-    { id: 'all', label: 'All Specialities' },
-    { id: 'automation', label: 'WhatsApp & AI Automation' },
-    { id: 'web', label: 'High-Performance Web' },
-    { id: 'crm', label: 'CRM & Workflows' },
-    { id: 'security', label: 'Enterprise Security' }
+  const categories = [
+    { id: 'all', label: language === 'bn' ? 'সকল সার্ভিস' : 'All Solutions' },
+    { id: 'automation', label: language === 'bn' ? 'অটোমেশন ও এআই' : 'AI & Automation' },
+    { id: 'web', label: language === 'bn' ? 'ওয়েব প্ল্যাটফর্ম' : 'Web Engineering' },
+    { id: 'ecommerce', label: language === 'bn' ? 'ই-কমার্স' : 'eCommerce' }
   ];
 
+  const filteredServices = SERVICES_DATA.filter(service => {
+    if (selectedCategory === 'all') return true;
+    if (selectedCategory === 'automation') {
+      return ['whatsapp-automation', 'crm-autonomous-workflows', 'ai-agents'].includes(service.id);
+    }
+    if (selectedCategory === 'web') {
+      return ['high-performance-web', 'security-compliance'].includes(service.id);
+    }
+    if (selectedCategory === 'ecommerce') {
+      return ['ecommerce-sync', 'whatsapp-automation'].includes(service.id);
+    }
+    return true;
+  });
+
   return (
-    <section id="services" className="py-24 bg-[#080B12] relative overflow-hidden">
+    <section id="services" className="py-20 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-14">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FF6B00]/10 border border-[#FF6B00]/30 text-xs font-mono font-semibold text-[#FF8A33] mb-4">
-            <Zap className="w-3.5 h-3.5" />
-            <span>{language === 'bn' ? 'সর্বোচ্চ স্কেল ও বিক্রয় বৃদ্ধির জন্য নির্মিত' : 'Engineered for Maximum Scale'}</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white font-['Outfit',sans-serif]">
+        {/* Section Header */}
+        <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
+          <Badge variant="default" className="py-1 px-3.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#FF8A33]" />
+            <span>{language === 'bn' ? 'ইঞ্জিনিয়ারিং স্পেশালাইজেশন' : 'CORE CAPABILITIES'}</span>
+          </Badge>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
             {language === 'bn' ? (
-              <>বিশেষায়িত <span className="text-[#FF7A00]">অটোমেশন ও সফটওয়্যার ইঞ্জিনিয়ারিং</span></>
+              <>ব্যবসা বড় করার <span className="text-[#FF7A00]">পূর্ণাঙ্গ সিস্টেম আর্কিটেকচার</span></>
             ) : (
-              <>Specialized <span className="text-[#FF7A00]">Automation & Engineering</span></>
+              <>Modern Engineering & <span className="text-[#FF7A00]">Autonomous Systems</span></>
             )}
           </h2>
-          <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
+          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
             {language === 'bn'
-              ? 'আমরা সাধারণ কোনো স্ট্যাটিক পেজ বা অকার্যকর টুল তৈরি করি না। আমরা এমন ডিজিটাল আর্কিটেকচার তৈরি করি যা আপনার মার্কেটিং, সেলস এবং কুরিয়ার ডেলিভারিকে একটি সম্পূর্ণ স্বয়ংক্রিয় সিস্টেমে পরিণত করে।'
-              : 'We don’t build static brochures or isolated tools. We engineer resilient digital nervous systems that connect marketing, sales, and fulfillment into one autonomous flow.'}
+              ? 'আমরা আলাদা কোনো জোড়াতালি দেওয়া প্লাগইন দিই না — তৈরি করি আধুনিক ওয়েব প্ল্যাটফর্ম ও স্বয়ংক্রিয় এআই নার্ভাস সিস্টেম।'
+              : 'We do not build generic template sites or install fragile plugins. We architect sub-second web platforms and 24/7 autonomous revenue engines.'}
           </p>
 
           {/* Filter Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-8">
-            {categories.map((tab) => (
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            {categories.map((cat) => (
               <button
-                key={tab.id}
-                onClick={() => setSelectedCategory(tab.id)}
-                className={`text-xs font-semibold px-4 py-2 rounded-full transition-all cursor-pointer ${
-                  selectedCategory === tab.id
-                    ? 'bg-[#FF6B00] text-white shadow-[0_0_15px_rgba(255,107,0,0.4)]'
-                    : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 border border-white/10'
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  selectedCategory === cat.id
+                    ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
+                    : 'bg-white/[0.04] text-slate-400 hover:text-white hover:bg-white/[0.08] border border-white/5'
                 }`}
               >
-                {tab.label}
+                {cat.label}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Services Grid */}
+        {/* Services Grid using shadcn Card */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredServices.map((service) => {
-            const bnData = bnServicesData[service.id];
-            const title = language === 'bn' && bnData ? bnData.title : service.title;
-            const tagline = language === 'bn' && bnData ? bnData.tagline : service.tagline;
-            const description = language === 'bn' && bnData ? bnData.description : service.description;
-            const features = language === 'bn' && bnData ? bnData.features : service.features;
-            const metrics = language === 'bn' && bnData ? bnData.metrics : service.metrics;
+            const localized = language === 'bn' && bnServicesData[service.id] 
+              ? bnServicesData[service.id] 
+              : {
+                  title: service.title,
+                  tagline: service.tagline,
+                  description: service.description,
+                  features: service.features,
+                  metrics: service.metrics
+                };
 
             return (
-              <div
-                key={service.id}
-                className="group p-8 rounded-3xl bg-[#0E131F] border border-white/10 hover:border-[#FF6B00]/50 transition-all duration-300 flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(255,107,0,0.15)] hover:-translate-y-1 relative"
+              <Card 
+                key={service.id} 
+                glow 
+                className="flex flex-col justify-between hover:-translate-y-1 group"
               >
-                <div>
-                  {/* Top icon and badge */}
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      {iconMap[service.iconName] || <Zap className="w-6 h-6 text-[#FF7A00]" />}
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center group-hover:scale-105 transition-transform">
+                      {iconMap[service.iconName] || <Cpu className="w-5 h-5 text-[#FF8A33]" />}
                     </div>
-                    <span className="text-[11px] font-mono font-medium text-zinc-300 bg-white/[0.04] border border-white/10 px-2.5 py-1 rounded-full">
-                      {metrics}
-                    </span>
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      {localized.metrics}
+                    </Badge>
                   </div>
+                  <CardTitle className="text-lg sm:text-xl group-hover:text-[#FFA149] transition-colors">
+                    {localized.title}
+                  </CardTitle>
+                  <div className="text-xs font-mono text-[#FF8A33] font-medium pt-1">
+                    {localized.tagline}
+                  </div>
+                  <CardDescription className="pt-2 text-xs sm:text-sm">
+                    {localized.description}
+                  </CardDescription>
+                </CardHeader>
 
-                  <h3 className="text-xl font-bold text-white font-['Outfit',sans-serif] group-hover:text-[#FFA149] transition-colors">
-                    {title}
-                  </h3>
-                  
-                  <p className="text-xs font-medium text-[#FF8A33] mt-1 mb-3">
-                    {tagline}
-                  </p>
-
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6">
-                    {description}
-                  </p>
-
-                  {/* Feature Checklist */}
-                  <ul className="space-y-2 mb-6 pt-4 border-t border-white/10">
-                    {features.map((feature, idx) => (
+                <CardContent className="space-y-2.5">
+                  <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider pt-2 border-t border-white/5">
+                    {language === 'bn' ? 'সিস্টেম ফিচারসমূহ' : 'Deliverables & Capabilities'}
+                  </div>
+                  <ul className="space-y-2">
+                    {localized.features.map((feat, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs text-slate-300">
-                        <CheckCircle2 className="w-4 h-4 text-[#FF7A00] flex-shrink-0 mt-0.5" />
-                        <span>{feature}</span>
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <span>{feat}</span>
                       </li>
                     ))}
                   </ul>
-                </div>
+                </CardContent>
 
-                {/* Action */}
-                <div className="pt-4 border-t border-white/10 flex items-center justify-between">
-                  <button
+                <CardFooter className="pt-4">
+                  <Button
+                    variant="outline"
+                    className="w-full justify-between group-hover:border-[#FF6B00]/40 group-hover:bg-[#FF6B00]/10 group-hover:text-[#FFA149]"
                     onClick={onOpenDemoModal}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-[#FF7A00] transition-colors cursor-pointer"
                   >
-                    <span>{language === 'bn' ? 'কাস্টম সেটআপের আবেদন' : 'Request Custom Setup'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <a
-                    href={COMPANY_INFO.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] font-mono text-emerald-400 hover:underline"
-                  >
-                    {language === 'bn' ? 'হোয়াটসঅ্যাপে কথা বলুন' : 'Ask on WhatsApp'}
-                  </a>
-                </div>
-              </div>
+                    <span>{language === 'bn' ? 'সিস্টেম কোট ও ডেমো' : 'Request Architecture'}</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </Button>
+                </CardFooter>
+              </Card>
             );
           })}
-        </div>
-
-        {/* Bottom Banner */}
-        <div className="mt-16 rounded-3xl p-8 sm:p-12 bg-gradient-to-r from-[#141B2D] via-[#0E131F] to-[#141B2D] border border-[#FF6B00]/40 shadow-[0_20px_60px_rgba(255,107,0,0.15)] relative overflow-hidden">
-          <div className="absolute -right-20 -bottom-20 w-80 h-80 bg-[#FF6B00]/15 rounded-full blur-[90px] pointer-events-none" />
-
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-8">
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-mono font-bold text-[#FF8A33] bg-[#FF6B00]/15 border border-[#FF6B00]/30 mb-3">
-                {language === 'bn' ? 'বিশেষ গ্রোথ ক্যাম্পেইন' : 'Featured Growth Campaign'}
-              </span>
-              <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white font-['Outfit',sans-serif]">
-                {language === 'bn' 
-                  ? 'আপনার ব্যবসার কি এমন একটি ওয়েবসাইট আছে যা এর আসল সম্ভাবনাকে তুলে ধরে?'
-                  : 'Does Your Business Have A Website That Matches Its Potential?'}
-              </h3>
-              <p className="mt-3 text-slate-300 text-sm sm:text-base max-w-2xl">
-                {language === 'bn'
-                  ? 'আপনার ব্র্যান্ডের জন্য সম্পূর্ণ ফ্রি ইন্টারঅ্যাকটিভ ডেমো তৈরি করে নিন — যার ভেতর থাকবে হোয়াটসঅ্যাপ অটো-রেসপন্ডার, প্রোডাক্ট ক্যাটালগ এবং সরাসরি কাস্টমার লিড নেওয়ার সুবিধা। তৈরি করুন। বৃদ্ধি করুন। সফল হোন।'
-                  : 'Get a completely free interactive demo tailored for your brand with built-in WhatsApp auto-responder, product catalog, and lead capture. Build. Grow. Succeed.'}
-              </p>
-            </div>
-
-            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3">
-              <button
-                onClick={onOpenDemoModal}
-                className="w-full py-4 px-6 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#FF6B00] to-[#FF8A33] shadow-[0_0_30px_rgba(255,107,0,0.4)] hover:shadow-[0_0_40px_rgba(255,107,0,0.6)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{language === 'bn' ? 'ফ্রি ওয়েবসাইট ডেমো ক্লেইম করুন' : 'Claim Free Website Demo'}</span>
-              </button>
-              
-              <a
-                href={COMPANY_INFO.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3 px-6 rounded-xl font-semibold text-xs text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors text-center"
-              >
-                {language === 'bn' ? `সরাসরি হোয়াটসঅ্যাপ: ${COMPANY_INFO.phone}` : `Direct WhatsApp: ${COMPANY_INFO.phone}`}
-              </a>
-            </div>
-          </div>
         </div>
 
       </div>
