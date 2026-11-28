@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { PageId, LiveDemoItem } from './types';
 import { NfcUser } from './types/nfc';
-import { nfcService } from './services/nfcService';
+import { isAdminUser, nfcService } from './services/nfcService';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { FreeDemoModal } from './components/FreeDemoModal';
@@ -294,7 +294,7 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    handleNavigate(user.role === 'admin' ? 'admin' : 'dashboard');
+    handleNavigate(isAdminUser(user) ? 'admin' : 'dashboard');
   };
 
   const handleLogout = async () => {

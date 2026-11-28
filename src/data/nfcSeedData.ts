@@ -10,7 +10,7 @@ export const INITIAL_NFC_USERS: NfcUser[] = [
     id: 'usr-1',
     email: PRIMARY_ADMIN_EMAIL,
     full_name: PRIMARY_ADMIN_NAME,
-    role: 'admin',
+    role: 'super_admin',
     phone: '+8801996921149',
     created_at: '2026-10-15T10:00:00Z'
   },

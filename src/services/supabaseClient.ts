@@ -1,6 +1,38 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { NfcCard, NfcProfile, NfcUser } from '../types/nfc';
+import { NfcCard, NfcProfile, NfcUser, NfcUserRole } from '../types/nfc';
 import { PRIMARY_ADMIN_EMAIL } from '../data/nfcSeedData';
+
+/**
+ * Role Hierarchy Helpers
+ * - Super Admin: Avi Mistry (PRIMARY_ADMIN_EMAIL) or explicit 'super_admin' role
+ * - Admin: 'admin' or Super Admin
+ */
+export function isSuperAdminUser(user?: Pick<NfcUser, 'role' | 'email'> | null): boolean {
+  if (!user) return false;
+  return (
+    user.role === 'super_admin' ||
+    user.email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL
+  );
+}
+
+export function isAdminUser(user?: Pick<NfcUser, 'role' | 'email'> | null): boolean {
+  if (!user) return false;
+  return user.role === 'admin' || isSuperAdminUser(user);
+}
+
+export function normalizeUserRoleRecord<T extends Pick<NfcUser, 'role' | 'email'>>(user: T): T {
+  if (user.email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL && user.role !== 'super_admin') {
+    return { ...user, role: 'super_admin' as NfcUserRole };
+  }
+  return user;
+}
+
+function isRoleCheckConstraintError(err: any): boolean {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = `${err.message || ''} ${err.details || ''} ${err.hint || ''}`.toLowerCase();
+  return code === '23514' || (msg.includes('check constraint') && msg.includes('role'));
+}
 
 /**
  * Supabase Client Initialization
@@ -63,16 +95,16 @@ export const supabaseAuth = {
       const isPrimaryOwner = cleanAuthEmail === PRIMARY_ADMIN_EMAIL;
       const existing = await supabaseUsers.getById(data.user.id);
       if (existing) {
-        if (isPrimaryOwner && existing.role !== 'admin') {
-          const promoted = await supabaseUsers.upsert({ ...existing, role: 'admin' });
-          return { user: promoted || { ...existing, role: 'admin' } };
+        if (isPrimaryOwner && existing.role !== 'super_admin') {
+          const promoted = await supabaseUsers.upsert({ ...existing, role: 'super_admin' });
+          return { user: normalizeUserRoleRecord(promoted || { ...existing, role: 'super_admin' }) };
         }
-        return { user: existing };
+        return { user: normalizeUserRoleRecord(existing) };
       }
 
       // Ensure corresponding row exists in public.users
       const metaName = (data.user.user_metadata?.full_name as string) || cleanAuthEmail.split('@')[0] || 'NFC Member';
-      const defaultRole: 'admin' | 'user' = isPrimaryOwner ? 'admin' : 'user';
+      const defaultRole: NfcUserRole = isPrimaryOwner ? 'super_admin' : 'user';
       const created = await supabaseUsers.upsert({
         id: data.user.id,
         email: cleanAuthEmail,
@@ -82,13 +114,15 @@ export const supabaseAuth = {
       });
 
       return {
-        user: created || {
-          id: data.user.id,
-          email: cleanAuthEmail,
-          full_name: metaName,
-          role: defaultRole,
-          created_at: data.user.created_at || new Date().toISOString(),
-        },
+        user: normalizeUserRoleRecord(
+          created || {
+            id: data.user.id,
+            email: cleanAuthEmail,
+            full_name: metaName,
+            role: defaultRole,
+            created_at: data.user.created_at || new Date().toISOString(),
+          }
+        ),
       };
     } catch (err: any) {
       return { user: null, error: err?.message || 'Authentication failed.' };
@@ -99,13 +133,14 @@ export const supabaseAuth = {
     email: string,
     password: string,
     fullName: string,
-    role: 'user' | 'admin' = 'user'
+    _requestedRole: NfcUserRole = 'user'
   ): Promise<{ user: NfcUser | null; needsEmailConfirm?: boolean; error?: string }> {
     if (!isSupabaseConfigured) return { user: null, error: 'Supabase not configured' };
     try {
       const cleanEmail = email.trim().toLowerCase();
       const cleanName = fullName.trim() || cleanEmail.split('@')[0];
-      const effectiveRole: 'user' | 'admin' = cleanEmail === PRIMARY_ADMIN_EMAIL ? 'admin' : role;
+      // Public self-registration is strictly 'user' except for the designated Super Admin email
+      const effectiveRole: NfcUserRole = cleanEmail === PRIMARY_ADMIN_EMAIL ? 'super_admin' : 'user';
 
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
@@ -137,7 +172,7 @@ export const supabaseAuth = {
       // Only attempt direct public.users upsert if we have an active session (otherwise DB trigger handles it)
       const saved = data.session ? await supabaseUsers.upsert(userRecord) : null;
       return {
-        user: saved || userRecord,
+        user: normalizeUserRoleRecord(saved || userRecord),
         needsEmailConfirm: !data.session,
       };
     } catch (err: any) {
@@ -146,7 +181,7 @@ export const supabaseAuth = {
   },
 
   /**
-   * Provisions a new client user from the Admin Console without altering the Admin's own session.
+   * Provisions a new client or admin user from the Admin Console without altering the active Admin's session.
    */
   async adminProvisionUser(
     email: string,
@@ -159,6 +194,8 @@ export const supabaseAuth = {
     try {
       const cleanEmail = email.trim().toLowerCase();
       const cleanName = fullName.trim() || cleanEmail.split('@')[0];
+      const safeRole: NfcUserRole =
+        cleanEmail === PRIMARY_ADMIN_EMAIL ? 'super_admin' : role === 'admin' ? 'admin' : 'user';
 
       const { data, error } = await supabaseProvisionClient.auth.signUp({
         email: cleanEmail,
@@ -168,22 +205,22 @@ export const supabaseAuth = {
         },
       });
       if (error || !data.user) {
-        return { user: null, error: error?.message || 'Failed to create client account in Supabase Auth.' };
+        return { user: null, error: error?.message || 'Failed to create account in Supabase Auth.' };
       }
 
       const userRecord: NfcUser = {
         id: data.user.id,
         email: cleanEmail,
         full_name: cleanName,
-        role,
+        role: safeRole,
         phone: phone?.trim() || undefined,
         created_at: new Date().toISOString(),
       };
 
-      // Uses primary Admin session (authorized by RLS is_admin() policy) to insert public.users row
+      // Uses primary Admin/Super Admin session (authorized by RLS policies) to insert public.users row
       const saved = await supabaseUsers.upsert(userRecord);
       return {
-        user: saved || userRecord,
+        user: normalizeUserRoleRecord(saved || userRecord),
         needsEmailConfirm: !data.session,
       };
     } catch (err: any) {
@@ -201,16 +238,13 @@ export const supabaseAuth = {
       const isPrimaryOwner = cleanEmail === PRIMARY_ADMIN_EMAIL;
       const dbUser = await supabaseUsers.getById(authUser.id);
       if (dbUser) {
-        if (isPrimaryOwner && dbUser.role !== 'admin') {
-          return { ...dbUser, role: 'admin' };
-        }
-        return dbUser;
+        return normalizeUserRoleRecord(dbUser);
       }
       return {
         id: authUser.id,
         email: cleanEmail,
         full_name: (authUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0] || 'Member',
-        role: isPrimaryOwner ? 'admin' : 'user',
+        role: isPrimaryOwner ? 'super_admin' : 'user',
         created_at: authUser.created_at || new Date().toISOString(),
       };
     } catch {
@@ -273,7 +307,7 @@ export const supabaseUsers = {
         .select('*')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return (data || []) as NfcUser[];
+      return ((data || []) as NfcUser[]).map((u) => normalizeUserRoleRecord(u));
     } catch (err) {
       console.warn('Supabase users.getAll error:', err);
       return [];
@@ -288,7 +322,7 @@ export const supabaseUsers = {
         .eq('id', id)
         .single();
       if (error) throw error;
-      return data as NfcUser;
+      return normalizeUserRoleRecord(data as NfcUser);
     } catch (err) {
       console.warn('Supabase users.getById error:', err);
       return null;
@@ -303,7 +337,7 @@ export const supabaseUsers = {
         .eq('email', email.trim().toLowerCase())
         .single();
       if (error) throw error;
-      return data as NfcUser;
+      return normalizeUserRoleRecord(data as NfcUser);
     } catch (err) {
       console.warn('Supabase users.getByEmail error:', err);
       return null;
@@ -313,11 +347,14 @@ export const supabaseUsers = {
   async upsert(user: Partial<NfcUser> & { email: string }): Promise<NfcUser | null> {
     if (!isSupabaseConfigured) return null;
     try {
+      const cleanEmail = user.email.trim().toLowerCase();
+      const desiredRole: NfcUserRole =
+        cleanEmail === PRIMARY_ADMIN_EMAIL ? 'super_admin' : user.role || 'user';
       const payload = {
         id: user.id || `usr-${Date.now()}`,
-        email: user.email.trim().toLowerCase(),
-        full_name: user.full_name || user.email.split('@')[0],
-        role: user.role || 'user',
+        email: cleanEmail,
+        full_name: user.full_name || cleanEmail.split('@')[0],
+        role: desiredRole,
         phone: user.phone || null,
         created_at: user.created_at || new Date().toISOString(),
       };
@@ -325,8 +362,20 @@ export const supabaseUsers = {
         .upsert(payload)
         .select()
         .single();
-      if (error) throw error;
-      return data as NfcUser;
+      if (error) {
+        // Live DB backward-compatibility: if existing check constraint only permits ('user','admin'),
+        // persist 'admin' in DB while normalizing Avi Mistry to 'super_admin' in app state.
+        if (desiredRole === 'super_admin' && isRoleCheckConstraintError(error)) {
+          const fallbackRes = await (supabase.from('users') as any)
+            .upsert({ ...payload, role: 'admin' })
+            .select()
+            .single();
+          if (fallbackRes.error) throw fallbackRes.error;
+          return normalizeUserRoleRecord(fallbackRes.data as NfcUser);
+        }
+        throw error;
+      }
+      return normalizeUserRoleRecord(data as NfcUser);
     } catch (err) {
       console.warn('Supabase users.upsert error:', err);
       return null;
@@ -341,8 +390,19 @@ export const supabaseUsers = {
         .eq('id', id)
         .select()
         .single();
-      if (error) throw error;
-      return data as NfcUser;
+      if (error) {
+        if (updates.role === 'super_admin' && isRoleCheckConstraintError(error)) {
+          const fallbackRes = await (supabase.from('users') as any)
+            .update({ ...updates, role: 'admin' })
+            .eq('id', id)
+            .select()
+            .single();
+          if (fallbackRes.error) throw fallbackRes.error;
+          return normalizeUserRoleRecord(fallbackRes.data as NfcUser);
+        }
+        throw error;
+      }
+      return normalizeUserRoleRecord(data as NfcUser);
     } catch (err) {
       console.warn('Supabase users.update error:', err);
       return null;
@@ -367,6 +427,109 @@ export const supabaseUsers = {
 /**
  * High-Level CRUD Operations for Profiles Table
  */
+function isMissingColumnError(err: any, columnName: string): boolean {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = `${err.message || ''} ${err.details || ''} ${err.hint || ''}`.toLowerCase();
+  return (
+    (code === '42703' || code === 'PGRST204' || msg.includes('schema cache') || msg.includes('does not exist')) &&
+    msg.includes(columnName.toLowerCase())
+  );
+}
+
+function normalizeSocialLinksArray(raw: any): NfcProfile['social_links'] {
+  if (Array.isArray(raw)) {
+    return raw.map((item, idx) => ({
+      id: String(item?.id || `link-${idx + 1}`),
+      platform: item?.platform || 'custom',
+      title: String(item?.title || item?.platform || 'Link'),
+      url: String(item?.url || ''),
+      display_order: typeof item?.display_order === 'number' ? item.display_order : idx + 1,
+      is_active: item?.is_active !== false,
+    }));
+  }
+  if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      return normalizeSocialLinksArray(parsed);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+async function hydrateLegacySocialLinks(rows: any[]): Promise<NfcProfile[]> {
+  if (rows.length === 0) return [];
+  // Check if any row lacks the embedded `social_links` JSONB column (legacy schema.sql layout)
+  const needsLegacyJoin = rows.some((r) => r && !Object.prototype.hasOwnProperty.call(r, 'social_links'));
+  let linksByProfileId: Record<string, NfcProfile['social_links']> = {};
+
+  if (needsLegacyJoin) {
+    try {
+      const ids = rows.map((r) => r.id).filter(Boolean);
+      const { data: legacyLinks, error } = await (supabase.from('social_links') as any)
+        .select('*')
+        .in('profile_id', ids)
+        .order('display_order', { ascending: true });
+      if (!error && Array.isArray(legacyLinks)) {
+        for (const l of legacyLinks) {
+          const pid = String(l.profile_id);
+          if (!linksByProfileId[pid]) linksByProfileId[pid] = [];
+          linksByProfileId[pid].push({
+            id: String(l.id),
+            platform: l.platform || 'custom',
+            title: String(l.title || l.platform || 'Link'),
+            url: String(l.url || ''),
+            display_order: typeof l.display_order === 'number' ? l.display_order : linksByProfileId[pid].length + 1,
+            is_active: l.is_active !== false,
+          });
+        }
+      }
+    } catch {
+      // Legacy social_links table not present; fall back to empty array
+    }
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    social_links: Object.prototype.hasOwnProperty.call(row, 'social_links')
+      ? normalizeSocialLinksArray(row.social_links)
+      : linksByProfileId[String(row.id)] || [],
+  })) as NfcProfile[];
+}
+
+async function syncLegacySocialLinksTable(
+  profileId: string,
+  links: NfcProfile['social_links']
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error: delErr } = await (supabase.from('social_links') as any)
+      .delete()
+      .eq('profile_id', profileId);
+    if (delErr) {
+      return { ok: false, error: delErr.message };
+    }
+    if (links.length > 0) {
+      const insertRows = links.map((l, idx) => ({
+        profile_id: profileId,
+        platform: l.platform || 'custom',
+        title: l.title || l.platform || 'Link',
+        url: l.url,
+        display_order: typeof l.display_order === 'number' ? l.display_order : idx + 1,
+        is_active: l.is_active !== false,
+      }));
+      const { error: insErr } = await (supabase.from('social_links') as any).insert(insertRows);
+      if (insErr) {
+        return { ok: false, error: insErr.message };
+      }
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed syncing legacy social_links table.' };
+  }
+}
+
 export const supabaseProfiles = {
   async getAll(userId?: string): Promise<NfcProfile[]> {
     if (!isSupabaseConfigured) return [];
@@ -379,7 +542,7 @@ export const supabaseProfiles = {
       }
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []) as NfcProfile[];
+      return await hydrateLegacySocialLinks(data || []);
     } catch (err) {
       console.warn('Supabase profiles.getAll error:', err);
       return [];
@@ -395,7 +558,8 @@ export const supabaseProfiles = {
         .eq('slug', cleanSlug)
         .single();
       if (error) throw error;
-      return data as NfcProfile;
+      const hydrated = await hydrateLegacySocialLinks(data ? [data] : []);
+      return hydrated[0] || null;
     } catch {
       return null;
     }
@@ -409,54 +573,169 @@ export const supabaseProfiles = {
         .eq('id', id)
         .single();
       if (error) throw error;
-      return data as NfcProfile;
+      const hydrated = await hydrateLegacySocialLinks(data ? [data] : []);
+      return hydrated[0] || null;
     } catch {
       return null;
     }
   },
 
-  async upsert(profile: NfcProfile): Promise<NfcProfile | null> {
-    if (!isSupabaseConfigured) return null;
-    try {
-      const {
-        is_unactivated: _u,
-        is_suspended: _s,
-        suspended_reason: _sr,
-        is_hosting_expired: _he,
-        hosting_expires_at: _hea,
-        ...dbProfile
-      } = profile;
+  async upsertWithStatus(
+    profile: NfcProfile
+  ): Promise<{ data: NfcProfile | null; error?: string }> {
+    if (!isSupabaseConfigured) {
+      return { data: null, error: 'Supabase not configured' };
+    }
 
-      const payload = {
-        ...dbProfile,
-        updated_at: new Date().toISOString(),
-      };
-      const { data, error } = await (supabase.from('profiles') as any)
-        .upsert(payload)
+    const {
+      is_unactivated: _u,
+      is_suspended: _s,
+      suspended_reason: _sr,
+      is_hosting_expired: _he,
+      hosting_expires_at: _hea,
+      ...dbProfile
+    } = profile;
+
+    const cleanLinks = normalizeSocialLinksArray(profile.social_links);
+    const payload: Record<string, any> = {
+      ...dbProfile,
+      social_links: cleanLinks,
+      updated_at: new Date().toISOString(),
+    };
+
+    let syncLegacyTable = false;
+
+    const attemptWrite = async (body: Record<string, any>) => {
+      const upsertRes = await (supabase.from('profiles') as any)
+        .upsert(body)
         .select()
         .single();
-      if (error) throw error;
-      return data as NfcProfile;
-    } catch (err) {
-      console.warn('Supabase profiles.upsert error:', err);
-      return null;
+
+      if (!upsertRes.error) return upsertRes;
+
+      // If upsert hit an INSERT-policy block on an existing record, try direct UPDATE by id
+      const errMsg = String(upsertRes.error.message || '').toLowerCase();
+      if (
+        body.id &&
+        (upsertRes.error.code === '42501' || errMsg.includes('row-level security'))
+      ) {
+        const { id: _rowId, created_at: _createdAt, ...updateBody } = body;
+        const updateRes = await (supabase.from('profiles') as any)
+          .update(updateBody)
+          .eq('id', body.id)
+          .select()
+          .single();
+        if (!updateRes.error) return updateRes;
+      }
+
+      return upsertRes;
+    };
+
+    try {
+      let currentPayload = { ...payload };
+      let res = await attemptWrite(currentPayload);
+
+      // Schema-resilient retries (up to 3 passes if theme_id, theme_mode, and/or social_links column is absent)
+      for (let attempt = 0; attempt < 3 && res.error; attempt++) {
+        let modified = false;
+        if ('theme_id' in currentPayload && isMissingColumnError(res.error, 'theme_id')) {
+          delete currentPayload.theme_id;
+          modified = true;
+        }
+        if ('theme_mode' in currentPayload && isMissingColumnError(res.error, 'theme_mode')) {
+          delete currentPayload.theme_mode;
+          modified = true;
+        }
+        if ('social_links' in currentPayload && isMissingColumnError(res.error, 'social_links')) {
+          delete currentPayload.social_links;
+          syncLegacyTable = true;
+          modified = true;
+        }
+        if (!modified) break;
+        res = await attemptWrite(currentPayload);
+      }
+
+      if (res.error) {
+        console.warn('Supabase profiles.upsertWithStatus error:', res.error);
+        return {
+          data: null,
+          error: res.error.message || 'Could not sync profile changes to Supabase.',
+        };
+      }
+
+      if (syncLegacyTable && res.data?.id) {
+        const legacySync = await syncLegacySocialLinksTable(res.data.id, cleanLinks);
+        if (!legacySync.ok) {
+          console.warn('Legacy social_links table sync error:', legacySync.error);
+          return {
+            data: {
+              ...(res.data as NfcProfile),
+              theme_id: profile.theme_id,
+              theme_mode: profile.theme_mode,
+              social_links: cleanLinks,
+            },
+            error: `Profile saved, but social links table returned: ${legacySync.error}`,
+          };
+        }
+      }
+
+      const savedRow: NfcProfile = {
+        ...(res.data as NfcProfile),
+        theme_id: (res.data as any)?.theme_id || profile.theme_id,
+        theme_mode: (res.data as any)?.theme_mode || profile.theme_mode,
+        social_links: syncLegacyTable
+          ? cleanLinks
+          : normalizeSocialLinksArray((res.data as any)?.social_links ?? cleanLinks),
+      };
+      return { data: savedRow };
+    } catch (err: any) {
+      console.warn('Supabase profiles.upsertWithStatus exception:', err);
+      return {
+        data: null,
+        error: err?.message || 'Unexpected error saving profile to Supabase.',
+      };
     }
+  },
+
+  async upsert(profile: NfcProfile): Promise<NfcProfile | null> {
+    const res = await this.upsertWithStatus(profile);
+    return res.data;
   },
 
   async update(id: string, updates: Partial<NfcProfile>): Promise<NfcProfile | null> {
     if (!isSupabaseConfigured) return null;
     try {
-      const payload = {
+      const payload: Record<string, any> = {
         ...updates,
         updated_at: new Date().toISOString(),
       };
-      const { data, error } = await (supabase.from('profiles') as any)
+      let res = await (supabase.from('profiles') as any)
         .update(payload)
         .eq('id', id)
         .select()
         .single();
-      if (error) throw error;
-      return data as NfcProfile;
+
+      for (let attempt = 0; attempt < 2 && res.error; attempt++) {
+        let modified = false;
+        if ('theme_id' in payload && isMissingColumnError(res.error, 'theme_id')) {
+          delete payload.theme_id;
+          modified = true;
+        }
+        if ('theme_mode' in payload && isMissingColumnError(res.error, 'theme_mode')) {
+          delete payload.theme_mode;
+          modified = true;
+        }
+        if (!modified) break;
+        res = await (supabase.from('profiles') as any)
+          .update(payload)
+          .eq('id', id)
+          .select()
+          .single();
+      }
+
+      if (res.error) throw res.error;
+      const hydrated = await hydrateLegacySocialLinks(res.data ? [res.data] : []);
+      return hydrated[0] || null;
     } catch (err) {
       console.warn('Supabase profiles.update error:', err);
       return null;
@@ -747,15 +1026,19 @@ export const SUPABASE_NFC_SCHEMA_SQL = `-- =====================================
 -- Paste into Supabase Dashboard -> SQL Editor -> Run
 -- ============================================================================
 
--- 1. USERS TABLE (mirrors auth.users with RBAC role: 'admin' | 'user')
+-- 1. USERS TABLE (mirrors auth.users with RBAC role: 'super_admin' | 'admin' | 'user')
 create table if not exists public.users (
   id text primary key,
   email text unique not null,
   full_name text not null,
-  role text not null default 'user' check (role in ('user', 'admin')),
+  role text not null default 'user' check (role in ('user', 'admin', 'super_admin')),
   phone text,
   created_at timestamptz not null default now()
 );
+
+-- Upgrade existing role constraint cleanly to support 'super_admin'
+alter table public.users drop constraint if exists users_role_check;
+alter table public.users add constraint users_role_check check (role in ('user', 'admin', 'super_admin'));
 
 -- 2. PROFILES TABLE (dynamic digital business cards, review stands, smart rings)
 create table if not exists public.profiles (
@@ -769,7 +1052,9 @@ create table if not exists public.profiles (
   bio text default '',
   avatar_url text default '',
   cover_url text default '',
-  theme_color text default '#FF6B00',
+  theme_id text default 'royal-gold',
+  theme_mode text default 'dark',
+  theme_color text default '#D4AF37',
   phone text default '',
   email text default '',
   website text default '',
@@ -781,6 +1066,11 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Safe idempotent column migrations for existing deployments
+alter table public.profiles add column if not exists theme_id text default 'royal-gold';
+alter table public.profiles add column if not exists theme_mode text default 'dark';
+alter table public.profiles add column if not exists social_links jsonb not null default '[]'::jsonb;
 
 -- 3. NFC CARDS INVENTORY & 3-YEAR FREE HOSTING TABLE
 create table if not exists public.nfc_cards (
@@ -815,7 +1105,20 @@ create index if not exists idx_nfc_cards_uid on public.nfc_cards(card_uid);
 create index if not exists idx_nfc_cards_user on public.nfc_cards(assigned_user_id);
 create index if not exists idx_analytics_profile_time on public.analytics(profile_id, scanned_at desc);
 
--- 5. SECURITY HELPER: Verify current authenticated user is Admin
+-- 5. SECURITY HELPERS: Verify Super Admin (Avi Mistry) and Admin roles
+create or replace function public.is_super_admin()
+returns boolean
+language sql
+security definer
+stable
+as $$
+  select exists (
+    select 1 from public.users
+    where id = auth.uid()::text
+      and (role = 'super_admin' or lower(email) = 'avimistry48@gmail.com')
+  );
+$$;
+
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -825,7 +1128,7 @@ as $$
   select exists (
     select 1 from public.users
     where id = auth.uid()::text
-      and role = 'admin'
+      and (role in ('admin', 'super_admin') or lower(email) = 'avimistry48@gmail.com')
   );
 $$;
 
@@ -836,7 +1139,7 @@ alter table public.nfc_cards enable row level security;
 alter table public.analytics enable row level security;
 
 -- AUTO-SYNC NEW SUPABASE AUTH SIGNUPS INTO public.users
--- Automatically grants 'admin' role to primary owner email (avimistry48@gmail.com) on signup
+-- Automatically grants 'super_admin' role to Avi Mistry (avimistry48@gmail.com)
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql
@@ -847,7 +1150,7 @@ declare
   assigned_role text;
 begin
   if lower(coalesce(new.email, '')) = 'avimistry48@gmail.com' then
-    assigned_role := 'admin';
+    assigned_role := 'super_admin';
   else
     assigned_role := 'user';
   end if;
@@ -861,7 +1164,7 @@ begin
     now()
   )
   on conflict (id) do update
-    set role = case when lower(excluded.email) = 'avimistry48@gmail.com' then 'admin' else public.users.role end;
+    set role = case when lower(excluded.email) = 'avimistry48@gmail.com' then 'super_admin' else public.users.role end;
 
   return new;
 end;
@@ -872,7 +1175,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_auth_user();
 
--- USERS POLICIES
+-- USERS POLICIES (Only Super Admin can create/promote/demote Admins; Super Admin cannot be demoted)
 drop policy if exists "Users read own row or admin reads all" on public.users;
 create policy "Users read own row or admin reads all"
   on public.users for select
@@ -882,8 +1185,9 @@ drop policy if exists "Users insert self as user or admin inserts any" on public
 create policy "Users insert self as user or admin inserts any"
   on public.users for insert
   with check (
-    (auth.uid()::text = id and (role = 'user' or lower(email) = 'avimistry48@gmail.com'))
-    or public.is_admin()
+    (auth.uid()::text = id and (role = 'user' or (lower(email) = 'avimistry48@gmail.com' and role in ('admin', 'super_admin'))))
+    or (public.is_super_admin() and role in ('user', 'admin'))
+    or (public.is_admin() and role = 'user')
   );
 
 drop policy if exists "Users update own name or admin updates any" on public.users;
@@ -891,7 +1195,8 @@ create policy "Users update own name or admin updates any"
   on public.users for update
   using (auth.uid()::text = id or public.is_admin())
   with check (
-    public.is_admin()
+    (public.is_super_admin() and (lower(email) <> 'avimistry48@gmail.com' or role = 'super_admin'))
+    or (public.is_admin() and lower(email) <> 'avimistry48@gmail.com' and role = 'user')
     or (auth.uid()::text = id and role = (select role from public.users where id = auth.uid()::text))
   );
 
@@ -973,10 +1278,9 @@ create policy "Authenticated avatar upload"
   on storage.objects for insert
   with check (bucket_id = 'avatars' and auth.role() = 'authenticated');
 
--- 8. PRIMARY ADMIN AUTO-PROMOTION
--- avimistry48@gmail.com is automatically promoted to 'admin' when signing up at /login.
--- If you already signed up before running this SQL, run this single line once:
-update public.users set role = 'admin' where lower(email) = 'avimistry48@gmail.com';
+-- 8. SUPER ADMIN AUTO-PROMOTION (AVI MISTRY)
+-- avimistry48@gmail.com is permanently designated as 'super_admin'.
+update public.users set role = 'super_admin' where lower(email) = 'avimistry48@gmail.com';
 `;
 
 export default supabase;

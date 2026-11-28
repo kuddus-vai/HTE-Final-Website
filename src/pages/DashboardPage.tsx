@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { PageId } from '../types';
-import { NfcProfile, NfcCard, NfcUser, NfcProductType, NfcSocialLink } from '../types/nfc';
-import { getCardHostingInfo, nfcService } from '../services/nfcService';
+import { NfcProfile, NfcCard, NfcUser, NfcProductType, NfcSocialLink, NfcProfileThemeId, NfcProfileThemeMode } from '../types/nfc';
+import { NFC_PROFILE_THEMES, resolveProfileThemeConfig, getSignatureColorForTheme, SOCIAL_PLATFORM_META } from '../data/nfcProfileThemes';
+import { getCardHostingInfo, isAdminUser, isSuperAdminUser, nfcService, normalizeSocialLinkUrl } from '../services/nfcService';
 import { downloadVCard } from '../utils/vcard';
 import { DashboardWidget } from '../components/DashboardWidget';
 import { MobileProfilePreview } from '../components/MobileProfilePreview';
+import { ProfileThemePicker } from '../components/ProfileThemePicker';
+import { SocialBrandBadge } from '../components/SocialBrandIcon';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -40,7 +43,12 @@ import {
   Maximize2,
   ShieldCheck,
   Ban,
-  CalendarClock
+  CalendarClock,
+  Palette,
+  Pencil,
+  ArrowUp,
+  ArrowDown,
+  EyeOff
 } from 'lucide-react';
 
 interface DashboardPageProps {
@@ -57,15 +65,6 @@ const AVATAR_PRESETS = [
   { label: 'Creator', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=80' }
 ];
 
-const THEME_COLORS = [
-  { label: 'High-Tech Orange', color: '#FF6B00' },
-  { label: 'Review Emerald', color: '#10B981' },
-  { label: 'Creator Purple', color: '#8B5CF6' },
-  { label: 'Cyber Cyan', color: '#06B6D4' },
-  { label: 'Gold Amber', color: '#F59E0B' },
-  { label: 'Crimson Red', color: '#EF4444' }
-];
-
 export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNavigate, onLogout }) => {
   const [profiles, setProfiles] = useState<NfcProfile[]>([]);
   const [activeProfile, setActiveProfile] = useState<NfcProfile | null>(null);
@@ -77,10 +76,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   const [pinInput, setPinInput] = useState('');
   const [activationMsg, setActivationMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // New link form
+  // New link form & inline editing state
   const [newLinkTitle, setNewLinkTitle] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [newLinkPlatform, setNewLinkPlatform] = useState<NfcSocialLink['platform']>('whatsapp');
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
+  const [editLinkPlatform, setEditLinkPlatform] = useState<NfcSocialLink['platform']>('whatsapp');
+  const [editLinkTitle, setEditLinkTitle] = useState('');
+  const [editLinkUrl, setEditLinkUrl] = useState('');
 
   // Batch NFC + Unique Dynamic QR generator options
   const [genProductType, setGenProductType] = useState<NfcProductType>('business_card');
@@ -96,7 +99,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   const [selectedQrCardUid, setSelectedQrCardUid] = useState<string>('');
   const [universalPackagingQrUrl, setUniversalPackagingQrUrl] = useState('');
   const [copiedSetupUrl, setCopiedSetupUrl] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [linksFeedback, setLinksFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const isMutatingProfileRef = useRef(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedNdef, setCopiedNdef] = useState(false);
   const [isSimulatingTap, setIsSimulatingTap] = useState(false);
@@ -149,18 +155,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
     }
   }, [currentUser?.id]);
 
-  // Listen for real-time dynamic sync events (user-scoped)
+  // Listen for real-time dynamic sync events (user-scoped, guarded against mid-save overwrite)
   useEffect(() => {
     if (!currentUser) return;
     const handleUpdate = () => {
+      if (isMutatingProfileRef.current) return;
       nfcService.getProfiles(currentUser.id).then((profs) => {
+        if (isMutatingProfileRef.current) return;
         setProfiles(profs);
-        if (activeProfile) {
-          const updatedActive = profs.find((p) => p.id === activeProfile.id);
-          if (updatedActive) setActiveProfile(updatedActive);
-        } else if (profs.length > 0) {
-          setActiveProfile(profs[0]);
-        }
+        setActiveProfile((prev) => {
+          if (prev) {
+            const updatedActive = profs.find((p) => p.id === prev.id);
+            return updatedActive || prev;
+          }
+          return profs.length > 0 ? profs[0] : null;
+        });
       });
       nfcService.getCards(currentUser.id).then(setCards);
     };
@@ -249,15 +258,95 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
     setActiveProfile(updated);
   };
 
-  const handleSaveProfile = async () => {
-    if (!activeProfile || !currentUser) return;
-    await nfcService.saveProfile(activeProfile);
-    
-    const updatedProfiles = await nfcService.getProfiles(currentUser.id);
-    setProfiles(updatedProfiles);
+  const persistProfileUpdate = async (
+    updated: NfcProfile,
+    target: 'profile' | 'links',
+    successMessage: string
+  ) => {
+    if (!currentUser) return false;
+    isMutatingProfileRef.current = true;
+    setIsSavingProfile(true);
+    const setFeedback = target === 'links' ? setLinksFeedback : setProfileFeedback;
+    setFeedback(null);
 
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2500);
+    // Optimistically reflect edits immediately in state
+    setActiveProfile(updated);
+    setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+
+    try {
+      const result = await nfcService.saveProfileDetailed(updated);
+      setActiveProfile(result.profile);
+      setProfiles((prev) => prev.map((p) => (p.id === result.profile.id ? result.profile : p)));
+
+      if (result.error) {
+        setFeedback({
+          type: 'error',
+          text: `Saved locally, but Supabase sync reported: ${result.error}`,
+        });
+        return false;
+      }
+
+      setFeedback({
+        type: 'success',
+        text: successMessage,
+      });
+      setTimeout(() => {
+        setFeedback((curr) => (curr?.type === 'success' ? null : curr));
+      }, 3500);
+      return true;
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Could not save profile changes. Please try again.',
+      });
+      return false;
+    } finally {
+      setIsSavingProfile(false);
+      isMutatingProfileRef.current = false;
+    }
+  };
+
+  const handleSelectProfileTheme = async (themeId: NfcProfileThemeId) => {
+    if (!activeProfile) return;
+    const selected = NFC_PROFILE_THEMES.find((t) => t.id === themeId);
+    if (!selected) return;
+    const currentMode = resolveProfileThemeConfig(activeProfile).mode;
+    const updated: NfcProfile = {
+      ...activeProfile,
+      theme_id: selected.id,
+      theme_mode: currentMode,
+      theme_color: getSignatureColorForTheme(selected.id, currentMode),
+    };
+    await persistProfileUpdate(
+      updated,
+      'profile',
+      `Applied "${selected.name}" (${currentMode === 'dark' ? 'Dark' : 'Light'}) & synced live to /${updated.slug}`
+    );
+  };
+
+  const handleSelectProfileThemeMode = async (mode: NfcProfileThemeMode) => {
+    if (!activeProfile) return;
+    const currentLayout = resolveProfileThemeConfig(activeProfile).layout;
+    const updated: NfcProfile = {
+      ...activeProfile,
+      theme_id: currentLayout.id,
+      theme_mode: mode,
+      theme_color: getSignatureColorForTheme(currentLayout.id, mode),
+    };
+    await persistProfileUpdate(
+      updated,
+      'profile',
+      `Set default card mode to ${mode === 'dark' ? 'Dark Mode' : 'Light Mode'} on /${updated.slug}`
+    );
+  };
+
+  const handleSaveProfile = async (target: 'profile' | 'links' = 'profile') => {
+    if (!activeProfile || !currentUser) return;
+    await persistProfileUpdate(
+      activeProfile,
+      target,
+      `Changes published live to /${activeProfile.slug}`
+    );
   };
 
   const handleCreateProfileSubmit = async (e: React.FormEvent) => {
@@ -299,32 +388,121 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
     if (updated.length > 0) setActiveProfile(updated[0]);
   };
 
-  const handleAddSocialLink = () => {
-    if (!activeProfile || !newLinkTitle || !newLinkUrl) return;
-    const newLinks = [
-      ...activeProfile.social_links,
+  const handleAddSocialLink = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!activeProfile) return;
+
+    const rawUrl = newLinkUrl.trim();
+    if (!rawUrl) {
+      setLinksFeedback({
+        type: 'error',
+        text: `Please enter a valid ${SOCIAL_PLATFORM_META[newLinkPlatform].label} link, handle, or phone number.`,
+      });
+      return;
+    }
+
+    const normalizedUrl = normalizeSocialLinkUrl(newLinkPlatform, rawUrl);
+    if (!normalizedUrl) {
+      setLinksFeedback({
+        type: 'error',
+        text: 'Please enter a valid web URL (https://...), social @handle, or WhatsApp number.',
+      });
+      return;
+    }
+
+    const currentLinks = Array.isArray(activeProfile.social_links) ? activeProfile.social_links : [];
+    const cleanTitle = newLinkTitle.trim() || SOCIAL_PLATFORM_META[newLinkPlatform].defaultTitle;
+
+    const newLinks: NfcSocialLink[] = [
+      ...currentLinks,
       {
         id: `link-${Date.now()}`,
         platform: newLinkPlatform,
-        title: newLinkTitle.trim(),
-        url: newLinkUrl.trim(),
-        display_order: activeProfile.social_links.length + 1,
-        is_active: true
-      }
+        title: cleanTitle,
+        url: normalizedUrl,
+        display_order: currentLinks.length + 1,
+        is_active: true,
+      },
     ];
-    const updated = { ...activeProfile, social_links: newLinks };
-    setActiveProfile(updated);
-    nfcService.saveProfile(updated);
-    setNewLinkTitle('');
-    setNewLinkUrl('');
+
+    const updated: NfcProfile = { ...activeProfile, social_links: newLinks };
+    const ok = await persistProfileUpdate(
+      updated,
+      'links',
+      `Added "${cleanTitle}" and published live to /${activeProfile.slug}`
+    );
+    if (ok) {
+      setNewLinkTitle('');
+      setNewLinkUrl('');
+    }
   };
 
-  const handleRemoveSocialLink = (linkId: string) => {
+  const startEditingSocialLink = (link: NfcSocialLink) => {
+    setEditingLinkId(link.id);
+    setEditLinkPlatform(link.platform);
+    setEditLinkTitle(link.title);
+    setEditLinkUrl(link.url);
+    setLinksFeedback(null);
+  };
+
+  const handleSaveEditedSocialLink = async (linkId: string) => {
     if (!activeProfile) return;
-    const filtered = activeProfile.social_links.filter(l => l.id !== linkId);
-    const updated = { ...activeProfile, social_links: filtered };
-    setActiveProfile(updated);
-    nfcService.saveProfile(updated);
+    const normalizedUrl = normalizeSocialLinkUrl(editLinkPlatform, editLinkUrl.trim());
+    if (!normalizedUrl) {
+      setLinksFeedback({
+        type: 'error',
+        text: 'Please provide a valid URL, @handle, or phone number before saving.',
+      });
+      return;
+    }
+
+    const cleanTitle = editLinkTitle.trim() || SOCIAL_PLATFORM_META[editLinkPlatform].defaultTitle;
+    const currentLinks = Array.isArray(activeProfile.social_links) ? activeProfile.social_links : [];
+    const nextLinks = currentLinks.map((l) =>
+      l.id === linkId
+        ? { ...l, platform: editLinkPlatform, title: cleanTitle, url: normalizedUrl }
+        : l
+    );
+
+    const updated: NfcProfile = { ...activeProfile, social_links: nextLinks };
+    setEditingLinkId(null);
+    await persistProfileUpdate(
+      updated,
+      'links',
+      `Updated "${cleanTitle}" live on /${activeProfile.slug}`
+    );
+  };
+
+  const handleToggleSocialLinkActive = async (linkId: string) => {
+    if (!activeProfile) return;
+    const currentLinks = Array.isArray(activeProfile.social_links) ? activeProfile.social_links : [];
+    const nextLinks = currentLinks.map((l) =>
+      l.id === linkId ? { ...l, is_active: !l.is_active } : l
+    );
+    const updated: NfcProfile = { ...activeProfile, social_links: nextLinks };
+    await persistProfileUpdate(updated, 'links', 'Channel visibility updated live');
+  };
+
+  const handleMoveSocialLink = async (index: number, direction: -1 | 1) => {
+    if (!activeProfile) return;
+    const currentLinks = [...(Array.isArray(activeProfile.social_links) ? activeProfile.social_links : [])];
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= currentLinks.length) return;
+    [currentLinks[index], currentLinks[targetIdx]] = [currentLinks[targetIdx], currentLinks[index]];
+    const reordered = currentLinks.map((l, i) => ({ ...l, display_order: i + 1 }));
+    const updated: NfcProfile = { ...activeProfile, social_links: reordered };
+    await persistProfileUpdate(updated, 'links', 'Channel order updated live');
+  };
+
+  const handleRemoveSocialLink = async (linkId: string) => {
+    if (!activeProfile) return;
+    const currentLinks = Array.isArray(activeProfile.social_links) ? activeProfile.social_links : [];
+    const filtered = currentLinks
+      .filter((l) => l.id !== linkId)
+      .map((l, i) => ({ ...l, display_order: i + 1 }));
+    const updated: NfcProfile = { ...activeProfile, social_links: filtered };
+    if (editingLinkId === linkId) setEditingLinkId(null);
+    await persistProfileUpdate(updated, 'links', 'Channel removed & synced live');
   };
 
   const handleActivateCard = async (e: React.FormEvent) => {
@@ -542,14 +720,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                 LIVE DYNAMIC SYNC
               </Badge>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Merchant Account: <span className="text-slate-800 dark:text-slate-200 font-semibold">{currentUser.full_name}</span> ({currentUser.email})
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+              <span>
+                Merchant Account: <span className="text-slate-800 dark:text-slate-200 font-semibold">{currentUser.full_name}</span> ({currentUser.email})
+              </span>
+              {isSuperAdminUser(currentUser) && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                  SUPER ADMIN
+                </span>
+              )}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {currentUser.role === 'admin' && (
+          {isAdminUser(currentUser) && (
             <Button
               variant="default"
               size="sm"
@@ -671,7 +856,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               }`}
             >
               <Globe className="w-4 h-4" />
-              <span>Social & Contact Links ({activeProfile.social_links.length})</span>
+              <span>Social &amp; Contact Links ({(activeProfile.social_links || []).length})</span>
             </button>
 
             <button
@@ -851,26 +1036,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                     />
                   </div>
 
-                  {/* Theme Accent Color Picker */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Profile Theme Accent</label>
-                    <div className="flex flex-wrap gap-2.5">
-                      {THEME_COLORS.map(tc => (
-                        <button
-                          key={tc.color}
-                          type="button"
-                          onClick={() => handleProfileFieldChange('theme_color', tc.color)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-                            activeProfile.theme_color === tc.color 
-                              ? 'border-[#FF6B00] bg-orange-50 dark:bg-white/10 text-slate-900 dark:text-white shadow-sm' 
-                              : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-transparent'
-                          }`}
-                        >
-                          <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: tc.color }} />
-                          <span>{tc.label}</span>
-                        </button>
-                      ))}
-                    </div>
+                  {/* 6 Structural Profile Layouts with Light & Dark Mode */}
+                  <div className="pt-1">
+                    {(() => {
+                      const resolvedTheme = resolveProfileThemeConfig(activeProfile);
+                      return (
+                        <ProfileThemePicker
+                          selectedThemeId={resolvedTheme.layout.id}
+                          selectedMode={resolvedTheme.mode}
+                          onSelectTheme={handleSelectProfileTheme}
+                          onSelectMode={handleSelectProfileThemeMode}
+                        />
+                      );
+                    })()}
                   </div>
 
                   {/* Avatar Image Personalization (Supabase Storage) */}
@@ -1029,33 +1207,49 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                     </div>
                   </div>
 
-                  <div className="pt-4 flex items-center justify-between border-t border-slate-200 dark:border-white/10">
-                    <div className="flex items-center gap-2">
+                  <div className="pt-4 space-y-3 border-t border-slate-200 dark:border-white/10">
+                    {profileFeedback && (
+                      <div
+                        className={`flex items-start gap-2 p-3 rounded-xl text-xs font-medium border ${
+                          profileFeedback.type === 'success'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                        }`}
+                      >
+                        {profileFeedback.type === 'success' ? (
+                          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+                        )}
+                        <span className="flex-1">{profileFeedback.text}</span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <Button
                         variant="default"
                         size="lg"
-                        onClick={handleSaveProfile}
+                        onClick={() => handleSaveProfile('profile')}
+                        disabled={isSavingProfile}
                         className="font-bold shadow-lg shadow-[#FF6B00]/25"
                       >
-                        <Save className="w-4 h-4 mr-1.5" />
-                        <span>Save &amp; Publish Live</span>
+                        {isSavingProfile ? (
+                          <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                        ) : (
+                          <Save className="w-4 h-4 mr-1.5" />
+                        )}
+                        <span>{isSavingProfile ? 'Publishing...' : 'Save & Publish Live'}</span>
                       </Button>
-                      {saveSuccess && (
-                        <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-pulse">
-                          <Check className="w-4 h-4" />
-                          <span>Live synced to /{activeProfile.slug}!</span>
-                        </span>
-                      )}
-                    </div>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => downloadVCard(activeProfile)}
-                      className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
-                    >
-                      <span>Download .vcf</span>
-                    </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => downloadVCard(activeProfile)}
+                        className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
+                      >
+                        <span>Download .vcf</span>
+                      </Button>
+                    </div>
                   </div>
                 </Card>
               </div>
@@ -1087,102 +1281,332 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
           {/* TAB 2: Social & Contact Links */}
           {activeTab === 'links' && (
-            <div className="space-y-6 max-w-4xl">
-              <Card glow className="p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
-                    Dynamic Social &amp; Payment Links
-                  </h3>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Total: {activeProfile.social_links.length}</span>
-                </div>
-
-                {/* Add Link Form */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3">
-                  <div className="text-xs font-bold text-[#D45500] dark:text-[#FFA149]">Add New Channel / Link</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <select
-                      value={newLinkPlatform}
-                      onChange={(e) => setNewLinkPlatform(e.target.value as NfcSocialLink['platform'])}
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-[#FF6B00] cursor-pointer"
-                    >
-                      <option value="whatsapp" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">WhatsApp</option>
-                      <option value="facebook" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Facebook</option>
-                      <option value="instagram" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Instagram</option>
-                      <option value="linkedin" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">LinkedIn</option>
-                      <option value="youtube" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">YouTube</option>
-                      <option value="tiktok" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">TikTok</option>
-                      <option value="twitter" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">X / Twitter</option>
-                      <option value="github" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">GitHub</option>
-                      <option value="bkash" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">bKash Payment</option>
-                      <option value="nagad" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Nagad Payment</option>
-                      <option value="website" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Official Website</option>
-                      <option value="custom" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Custom Action Link</option>
-                    </select>
-
-                    <input
-                      type="text"
-                      placeholder="Title (e.g. WhatsApp Direct)"
-                      value={newLinkTitle}
-                      onChange={(e) => setNewLinkTitle(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
-                    />
-
-                    <input
-                      type="url"
-                      placeholder="URL (e.g. https://wa.me/...)"
-                      value={newLinkUrl}
-                      onChange={(e) => setNewLinkUrl(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
-                    />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="lg:col-span-2 space-y-6">
+                <Card glow className="p-6 sm:p-8 space-y-6">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                        Dynamic Social &amp; Payment Links
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Enter a full URL, @handle, or WhatsApp phone number — changes sync immediately to /{activeProfile.slug}.
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="font-mono text-xs shrink-0">
+                      {(activeProfile.social_links || []).length} total
+                    </Badge>
                   </div>
-                  <Button size="sm" variant="default" onClick={handleAddSocialLink}>
-                    <Plus className="w-3.5 h-3.5 mr-1" />
-                    <span>Add to Card</span>
-                  </Button>
-                </div>
 
-                {/* Existing Links List */}
-                <div className="space-y-2.5">
-                  {activeProfile.social_links.map((link) => (
+                  {/* Status / Error Banner */}
+                  {linksFeedback && (
                     <div
-                      key={link.id}
-                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex items-center justify-between"
+                      className={`flex items-start gap-2 p-3 rounded-xl text-xs font-medium border ${
+                        linksFeedback.type === 'success'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                      }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <Badge variant="secondary" className="font-mono text-[10px] uppercase">
-                          {link.platform}
-                        </Badge>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 dark:text-white">{link.title}</div>
-                          <a
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hover:underline truncate max-w-sm block"
-                          >
-                            {link.url}
-                          </a>
-                        </div>
-                      </div>
-
+                      {linksFeedback.type === 'success' ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+                      )}
+                      <span className="flex-1">{linksFeedback.text}</span>
                       <button
-                        onClick={() => handleRemoveSocialLink(link.id)}
-                        className="p-2 rounded-lg text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                        title="Delete link"
+                        type="button"
+                        onClick={() => setLinksFeedback(null)}
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  ))}
+                  )}
+
+                  {/* Add Link Form */}
+                  <form
+                    onSubmit={handleAddSocialLink}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#D45500] dark:text-[#FFA149]">
+                        Add New Channel / Link
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        Selected: {SOCIAL_PLATFORM_META[newLinkPlatform].label}
+                      </span>
+                    </div>
+
+                    {/* Visual Social Logo Picker Grid (All 22 Platforms) */}
+                    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5">
+                      {(Object.keys(SOCIAL_PLATFORM_META) as NfcSocialLink['platform'][]).map((key) => {
+                        const isPicked = newLinkPlatform === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setNewLinkPlatform(key)}
+                            title={SOCIAL_PLATFORM_META[key].label}
+                            className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                              isPicked
+                                ? 'border-[#FF6B00] bg-orange-50/90 dark:bg-[#FF6B00]/15 ring-1 ring-[#FF6B00]/30 shadow-xs'
+                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:border-slate-300 dark:hover:border-white/25'
+                            }`}
+                          >
+                            <SocialBrandBadge platform={key} size="sm" shape="rounded" />
+                            <span className="text-[9px] font-semibold text-slate-700 dark:text-slate-300 truncate max-w-full leading-tight">
+                              {SOCIAL_PLATFORM_META[key].label.split(' ')[0]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        placeholder={`Label (default: ${SOCIAL_PLATFORM_META[newLinkPlatform].defaultTitle})`}
+                        value={newLinkTitle}
+                        onChange={(e) => setNewLinkTitle(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
+                      />
+
+                      <input
+                        type="text"
+                        placeholder={SOCIAL_PLATFORM_META[newLinkPlatform].placeholder}
+                        value={newLinkUrl}
+                        onChange={(e) => setNewLinkUrl(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Handles like <code className="font-mono">@brand</code> or phone numbers auto-format safely.
+                      </span>
+                      <Button type="submit" size="sm" variant="default" disabled={isSavingProfile}>
+                        {isSavingProfile ? (
+                          <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5 mr-1" />
+                        )}
+                        <span>Add to Card</span>
+                      </Button>
+                    </div>
+                  </form>
+
+                  {/* Existing Links List */}
+                  <div className="space-y-2.5">
+                    {(activeProfile.social_links || []).length === 0 ? (
+                      <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 text-center text-xs text-slate-500 dark:text-slate-400">
+                        No social or payment channels added yet. Add your WhatsApp, Instagram, LinkedIn, or website above.
+                      </div>
+                    ) : (
+                      (activeProfile.social_links || []).map((link, idx) => {
+                        const isEditing = editingLinkId === link.id;
+                        const totalCount = (activeProfile.social_links || []).length;
+
+                        if (isEditing) {
+                          return (
+                            <div
+                              key={link.id}
+                              className="p-4 rounded-xl bg-orange-50/60 dark:bg-[#FF6B00]/10 border border-[#FF6B00]/40 space-y-3"
+                            >
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div className="flex items-center gap-2">
+                                  <SocialBrandBadge platform={editLinkPlatform} size="md" shape="rounded" />
+                                  <select
+                                    value={editLinkPlatform}
+                                    onChange={(e) => setEditLinkPlatform(e.target.value as NfcSocialLink['platform'])}
+                                    className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-[#FF6B00]"
+                                  >
+                                    {(Object.keys(SOCIAL_PLATFORM_META) as NfcSocialLink['platform'][]).map((key) => (
+                                      <option
+                                        key={key}
+                                        value={key}
+                                        className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white"
+                                      >
+                                        {SOCIAL_PLATFORM_META[key].label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <input
+                                  type="text"
+                                  value={editLinkTitle}
+                                  onChange={(e) => setEditLinkTitle(e.target.value)}
+                                  placeholder="Channel title"
+                                  className="px-3 py-2 rounded-lg bg-white dark:bg-white/[0.06] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#FF6B00]"
+                                />
+                                <input
+                                  type="text"
+                                  value={editLinkUrl}
+                                  onChange={(e) => setEditLinkUrl(e.target.value)}
+                                  placeholder={SOCIAL_PLATFORM_META[editLinkPlatform].placeholder}
+                                  className="px-3 py-2 rounded-lg bg-white dark:bg-white/[0.06] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-[#FF6B00]"
+                                />
+                              </div>
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setEditingLinkId(null)}
+                                  className="text-xs"
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="default"
+                                  disabled={isSavingProfile}
+                                  onClick={() => handleSaveEditedSocialLink(link.id)}
+                                  className="text-xs"
+                                >
+                                  <Check className="w-3.5 h-3.5 mr-1" />
+                                  <span>Update Channel</span>
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={link.id}
+                            className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                              link.is_active
+                                ? 'bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10'
+                                : 'bg-slate-100/60 dark:bg-white/[0.01] border-dashed border-slate-300 dark:border-white/10 opacity-65'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <SocialBrandBadge platform={link.platform} size="lg" shape="rounded" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                  <span className="truncate">{link.title}</span>
+                                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 font-normal shrink-0">
+                                    · {SOCIAL_PLATFORM_META[link.platform]?.label || link.platform}
+                                  </span>
+                                  {!link.is_active && (
+                                    <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 uppercase shrink-0">Hidden</span>
+                                  )}
+                                </div>
+                                <a
+                                  href={normalizeSocialLinkUrl(link.platform, link.url) || '#'}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hover:underline truncate max-w-xs sm:max-w-sm block"
+                                >
+                                  {link.url}
+                                </a>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0 self-end sm:self-center">
+                              <button
+                                type="button"
+                                onClick={() => handleMoveSocialLink(idx, -1)}
+                                disabled={idx === 0 || isSavingProfile}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                                title="Move up"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveSocialLink(idx, 1)}
+                                disabled={idx === totalCount - 1 || isSavingProfile}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                                title="Move down"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSocialLinkActive(link.id)}
+                                disabled={isSavingProfile}
+                                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 cursor-pointer"
+                                title={link.is_active ? 'Hide channel from card' : 'Show channel on card'}
+                              >
+                                {link.is_active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => startEditingSocialLink(link)}
+                                disabled={isSavingProfile}
+                                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#FF6B00] hover:bg-orange-500/10 cursor-pointer"
+                                title="Edit link"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSocialLink(link.id)}
+                                disabled={isSavingProfile}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                title="Delete link"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                    <Button
+                      variant="default"
+                      onClick={() => handleSaveProfile('links')}
+                      disabled={isSavingProfile}
+                      className="font-bold"
+                    >
+                      {isSavingProfile ? (
+                        <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4 mr-1.5" />
+                      )}
+                      <span>{isSavingProfile ? 'Syncing Links...' : 'Sync All Links Now'}</span>
+                    </Button>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      Live at /{activeProfile.slug}
+                    </span>
+                  </div>
+                </Card>
+              </div>
+
+              {/* Live Mobile Preview synced with Social Link edits */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-mono text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                      Live Card Preview
+                    </span>
+                    <p className="text-[10px] text-slate-500 font-mono">
+                      {(() => {
+                        const cfg = resolveProfileThemeConfig(activeProfile);
+                        return `Layout: ${cfg.layout.name} · ${cfg.mode === 'dark' ? 'Dark' : 'Light'}`;
+                      })()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyPublicUrl}
+                    className="text-xs text-[#D45500] dark:text-[#FFA149] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedLink ? 'Copied' : 'Copy Tap Link'}</span>
+                  </button>
                 </div>
 
-                <div className="pt-4 border-t border-slate-200 dark:border-white/10">
-                  <Button variant="default" onClick={handleSaveProfile} className="font-bold">
-                    <Save className="w-4 h-4 mr-1.5" />
-                    <span>Save Links</span>
-                  </Button>
-                </div>
-              </Card>
+                <MobileProfilePreview
+                  profile={activeProfile}
+                  showDeviceFrame={true}
+                  onCopyLink={handleCopyPublicUrl}
+                />
+              </div>
             </div>
           )}
 
@@ -1348,7 +1772,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                       </p>
                     </div>
 
-                    {currentUser.role === 'admin' && (
+                    {isAdminUser(currentUser) && (
                       <Button
                         size="sm"
                         variant="default"

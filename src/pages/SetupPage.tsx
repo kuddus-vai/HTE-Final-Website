@@ -1,13 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { PageId } from '../types';
-import { NfcUser, NfcProfile, NfcProductType } from '../types/nfc';
+import { NfcUser, NfcProfile, NfcProductType, NfcProfileThemeId, NfcProfileThemeMode } from '../types/nfc';
+import {
+  DEFAULT_PROFILE_THEME_ID,
+  DEFAULT_PROFILE_THEME_MODE,
+  getSignatureColorForTheme,
+} from '../data/nfcProfileThemes';
 import { nfcService, sanitizeCardUid } from '../services/nfcService';
 import { supabaseStorage } from '../services/supabaseClient';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { MobileProfilePreview } from '../components/MobileProfilePreview';
+import { ProfileThemePicker } from '../components/ProfileThemePicker';
 import { 
   QrCode, 
   Sparkles, 
@@ -60,7 +66,11 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
   const [profilePhone, setProfilePhone] = useState('+880 1996-921149');
   const [profileWebsite, setProfileWebsite] = useState('https://hightechenterprise.xyz');
   const [profileBio, setProfileBio] = useState('Passionate about digital transformation, AI systems, and next-gen contact networking.');
-  const [profileTheme, setProfileTheme] = useState('#FF6B00');
+  const [profileThemeId, setProfileThemeId] = useState<NfcProfileThemeId>(DEFAULT_PROFILE_THEME_ID);
+  const [profileThemeMode, setProfileThemeMode] = useState<NfcProfileThemeMode>(DEFAULT_PROFILE_THEME_MODE);
+  const [profileTheme, setProfileTheme] = useState(
+    getSignatureColorForTheme(DEFAULT_PROFILE_THEME_ID, DEFAULT_PROFILE_THEME_MODE)
+  );
   const [profileProductType, setProfileProductType] = useState<NfcProductType>('business_card');
   const [avatarUrl, setAvatarUrl] = useState('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80');
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -202,6 +212,8 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       bio: profileBio,
       avatar_url: avatarUrl,
       cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80',
+      theme_id: profileThemeId,
+      theme_mode: profileThemeMode,
       theme_color: profileTheme,
       phone: profilePhone,
       email: user.email,
@@ -259,6 +271,8 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
             bio: profileBio,
             avatar_url: avatarUrl,
             cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80',
+            theme_id: profileThemeId,
+            theme_mode: profileThemeMode,
             theme_color: profileTheme,
             phone: profilePhone,
             email: user.email,
@@ -314,6 +328,8 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
     bio: profileBio,
     avatar_url: avatarUrl,
     cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80',
+    theme_id: profileThemeId,
+    theme_mode: profileThemeMode,
     theme_color: profileTheme,
     phone: profilePhone,
     email: email || currentUser?.email || 'contact@domain.com',
@@ -632,22 +648,20 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Theme Accent Color</label>
-                  <div className="flex items-center gap-3">
-                    {['#FF6B00', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B'].map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        onClick={() => setProfileTheme(color)}
-                        className={`w-8 h-8 rounded-full border-2 transition-transform cursor-pointer ${
-                          profileTheme === color ? 'scale-110 border-slate-900 dark:border-white shadow-md' : 'border-transparent hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: color }}
-                      />
-                    ))}
-                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 ml-2">{profileTheme}</span>
-                  </div>
+                <div className="pt-1">
+                  <ProfileThemePicker
+                    selectedThemeId={profileThemeId}
+                    selectedMode={profileThemeMode}
+                    compactGrid
+                    onSelectTheme={(nextId) => {
+                      setProfileThemeId(nextId);
+                      setProfileTheme(getSignatureColorForTheme(nextId, profileThemeMode));
+                    }}
+                    onSelectMode={(nextMode) => {
+                      setProfileThemeMode(nextMode);
+                      setProfileTheme(getSignatureColorForTheme(profileThemeId, nextMode));
+                    }}
+                  />
                 </div>
 
                 {/* Profile Slug / URL */}

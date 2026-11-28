@@ -4,6 +4,7 @@ import {
   NfcCard,
   NfcProductType,
   NfcProfile,
+  NfcSocialLink,
   NfcUser,
 } from '../types/nfc';
 import {
@@ -15,7 +16,10 @@ import {
 } from '../data/nfcSeedData';
 import {
   AnalyticsScanEntry,
+  isAdminUser,
+  isSuperAdminUser,
   isSupabaseConfigured,
+  normalizeUserRoleRecord,
   SUPABASE_NFC_SCHEMA_SQL,
   supabase,
   supabaseAnalytics,
@@ -30,6 +34,9 @@ import {
 export {
   supabase,
   isSupabaseConfigured,
+  isAdminUser,
+  isSuperAdminUser,
+  normalizeUserRoleRecord,
   supabaseAuth,
   supabaseHealth,
   supabaseProfiles,
@@ -62,6 +69,9 @@ interface LocalCredentialRecord {
 export function sanitizeExternalUrl(raw?: string, fallback = ''): string {
   const trimmed = (raw || '').trim();
   if (!trimmed) return fallback;
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) {
+    return fallback;
+  }
   if (/^(https?:|mailto:|tel:)/i.test(trimmed)) {
     return trimmed;
   }
@@ -69,6 +79,91 @@ export function sanitizeExternalUrl(raw?: string, fallback = ''): string {
     return `https://${trimmed}`;
   }
   return fallback;
+}
+
+/**
+ * Platform-aware social link normalizer:
+ * Converts WhatsApp numbers, @handles, bare domains, or full URLs into safe external URLs
+ * without silently replacing valid user inputs with a fallback homepage URL.
+ */
+export function normalizeSocialLinkUrl(
+  platform: NfcSocialLink['platform'],
+  raw?: string
+): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+
+  // Already a valid scheme
+  if (/^(https?:|mailto:|tel:)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  // WhatsApp phone number (e.g. +8801996921149, 01996921149, 880 1996-921149)
+  if (platform === 'whatsapp') {
+    const digitsOnly = trimmed.replace(/[^0-9]/g, '');
+    if (digitsOnly.length >= 7 && /^[+\d\s\-().]+$/.test(trimmed)) {
+      const intl =
+        digitsOnly.length === 11 && digitsOnly.startsWith('01')
+          ? `88${digitsOnly}`
+          : digitsOnly;
+      return `https://wa.me/${intl}`;
+    }
+  }
+
+  // bKash / Nagad direct phone/merchant number
+  if (platform === 'bkash' || platform === 'nagad') {
+    const digitsOnly = trimmed.replace(/[^0-9]/g, '');
+    if (digitsOnly.length >= 7 && /^[+\d\s\-().]+$/.test(trimmed)) {
+      return `tel:${trimmed.startsWith('+') ? `+${digitsOnly}` : digitsOnly}`;
+    }
+  }
+
+  // Bare domain or domain/path (e.g. instagram.com/brand, fb.me/page, wa.me/880...)
+  if (/^[a-zA-Z0-9][a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+
+  // Social @handle or single username token
+  const cleanHandle = trimmed.replace(/^@+/, '').replace(/\s+/g, '');
+  if (cleanHandle && !cleanHandle.includes('://')) {
+    switch (platform) {
+      case 'instagram':
+        return `https://instagram.com/${cleanHandle}`;
+      case 'facebook':
+        return `https://facebook.com/${cleanHandle}`;
+      case 'messenger':
+        return `https://m.me/${cleanHandle}`;
+      case 'linkedin':
+        return `https://linkedin.com/in/${cleanHandle}`;
+      case 'youtube':
+        return `https://youtube.com/@${cleanHandle}`;
+      case 'tiktok':
+        return `https://tiktok.com/@${cleanHandle}`;
+      case 'twitter':
+        return `https://x.com/${cleanHandle}`;
+      case 'threads':
+        return `https://threads.net/@${cleanHandle}`;
+      case 'telegram':
+        return `https://t.me/${cleanHandle}`;
+      case 'snapchat':
+        return `https://snapchat.com/add/${cleanHandle}`;
+      case 'pinterest':
+        return `https://pinterest.com/${cleanHandle}`;
+      case 'discord':
+        return `https://discord.gg/${cleanHandle}`;
+      case 'github':
+        return `https://github.com/${cleanHandle}`;
+      case 'behance':
+        return `https://behance.net/${cleanHandle}`;
+      case 'dribbble':
+        return `https://dribbble.com/${cleanHandle}`;
+      default:
+        break;
+    }
+  }
+
+  return sanitizeExternalUrl(trimmed, '');
 }
 
 /**
@@ -158,7 +253,10 @@ export function getCardHostingInfo(card: NfcCard): CardHostingInfo {
 function loadLocalUsers(): NfcUser[] {
   try {
     const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw) as NfcUser[];
+      return parsed.map((u) => normalizeUserRoleRecord(u));
+    }
   } catch (err) {
     console.warn('Failed reading localStorage users', err);
   }
@@ -243,20 +341,21 @@ export const nfcService = {
   getCurrentUser(): NfcUser | null {
     try {
       const raw = localStorage.getItem(CURRENT_USER_STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as NfcUser;
+      if (raw) return normalizeUserRoleRecord(JSON.parse(raw) as NfcUser);
     } catch {}
     return null;
   },
 
   setCurrentUser(user: NfcUser | null) {
+    const normalized = user ? normalizeUserRoleRecord(user) : null;
     try {
-      if (user) {
-        localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(user));
+      if (normalized) {
+        localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(normalized));
       } else {
         localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
       }
     } catch {}
-    notifyUpdate({ type: 'user_changed', user });
+    notifyUpdate({ type: 'user_changed', user: normalized });
   },
 
   async syncSessionFromSupabase(): Promise<NfcUser | null> {
@@ -281,12 +380,12 @@ export const nfcService = {
     if (isSupabaseConfigured) return true;
     const creds = loadLocalCredentials();
     const users = loadLocalUsers();
-    const adminIds = new Set(users.filter((u) => u.role === 'admin').map((u) => u.id));
+    const adminIds = new Set(users.filter((u) => isAdminUser(u)).map((u) => u.id));
     return creds.some((c) => adminIds.has(c.userId));
   },
 
   /**
-   * First-time Admin Initialization (Locks automatically once claimed; hashes password via bcryptjs)
+   * First-time Local Preview Super Admin Initialization (Locks automatically once claimed; hashes password via bcryptjs)
    */
   async setupInitialAdmin(params: {
     fullName: string;
@@ -303,10 +402,10 @@ export const nfcService = {
     }
 
     if (isSupabaseConfigured) {
-      const requestedRole: 'admin' | 'user' = cleanEmail === PRIMARY_ADMIN_EMAIL ? 'admin' : 'user';
+      const requestedRole = cleanEmail === PRIMARY_ADMIN_EMAIL ? 'super_admin' : 'user';
       const res = await supabaseAuth.signUp(cleanEmail, params.password, cleanName, requestedRole);
       if (!res.user) {
-        return { success: false, message: res.error || 'Could not create admin account.' };
+        return { success: false, message: res.error || 'Could not create account.' };
       }
       if (!res.needsEmailConfirm) {
         this.setCurrentUser(res.user);
@@ -316,31 +415,31 @@ export const nfcService = {
         user: res.user,
         needsEmailConfirm: res.needsEmailConfirm,
         message: res.needsEmailConfirm
-          ? `Account created in Supabase! Check ${cleanEmail} for the confirmation email (or turn off "Confirm email" in Supabase -> Auth -> Providers -> Email), then Sign In.`
-          : 'Admin account created in Supabase! Opening Admin Console.',
+          ? `Account created in Supabase! Check ${cleanEmail} for the confirmation email, then Sign In.`
+          : 'Account created in Supabase! Opening Console.',
       };
     }
 
     if (this.hasInitializedLocalAdmin()) {
       return {
         success: false,
-        message: 'The primary Admin account is already set up. Please sign in instead.',
+        message: 'The primary Super Admin account is already set up. Please sign in instead.',
       };
     }
 
-    // Local preview mode: bind credentials to seeded admin 'usr-1' (so seeded profiles & inventory are immediately accessible)
+    // Local preview mode: bind credentials to seeded Super Admin 'usr-1' (Avi Mistry)
     const users = loadLocalUsers();
-    let adminUser = users.find((u) => u.id === 'usr-1' || u.role === 'admin');
+    let adminUser = users.find((u) => u.id === 'usr-1' || isSuperAdminUser(u));
     if (adminUser) {
       adminUser.email = cleanEmail;
       adminUser.full_name = cleanName;
-      adminUser.role = 'admin';
+      adminUser.role = 'super_admin';
     } else {
       adminUser = {
         id: `usr-admin-${Date.now()}`,
         email: cleanEmail,
         full_name: cleanName,
-        role: 'admin',
+        role: 'super_admin',
         created_at: new Date().toISOString(),
       };
       users.unshift(adminUser);
@@ -356,7 +455,7 @@ export const nfcService = {
     return {
       success: true,
       user: adminUser,
-      message: 'Admin account initialized securely. Welcome to the NFC Admin Console.',
+      message: 'Super Admin account initialized securely. Welcome to the NFC Admin Console.',
     };
   },
 
@@ -379,7 +478,7 @@ export const nfcService = {
     }
 
     if (isSupabaseConfigured) {
-      const requestedRole: 'admin' | 'user' = cleanEmail === PRIMARY_ADMIN_EMAIL ? 'admin' : 'user';
+      const requestedRole = cleanEmail === PRIMARY_ADMIN_EMAIL ? 'super_admin' : 'user';
       const res = await supabaseAuth.signUp(cleanEmail, params.password, cleanName, requestedRole);
       if (!res.user) {
         return { success: false, message: res.error || 'Registration failed.' };
@@ -397,7 +496,7 @@ export const nfcService = {
       };
     }
 
-    // If primary owner registers before local admin is claimed, claim Admin automatically
+    // If Avi Mistry registers before local Super Admin is claimed, claim Super Admin automatically
     if (!this.hasInitializedLocalAdmin() && cleanEmail === PRIMARY_ADMIN_EMAIL) {
       return this.setupInitialAdmin({
         fullName: cleanName || PRIMARY_ADMIN_NAME,
@@ -515,8 +614,17 @@ export const nfcService = {
     message: string;
   }> {
     const actor = this.getCurrentUser();
-    if (!actor || actor.role !== 'admin') {
+    if (!actor || !isAdminUser(actor)) {
       return { success: false, message: 'Unauthorized: Admin privileges required to create users.' };
+    }
+
+    // Only Super Admin (Avi Mistry) can provision new Admin accounts
+    const requestedRole: 'user' | 'admin' = params.role === 'admin' ? 'admin' : 'user';
+    if (requestedRole === 'admin' && !isSuperAdminUser(actor)) {
+      return {
+        success: false,
+        message: 'Unauthorized: Only Super Admin (Avi Mistry) can add new Admin accounts.',
+      };
     }
 
     const cleanEmail = params.email.trim().toLowerCase();
@@ -536,7 +644,7 @@ export const nfcService = {
         cleanEmail,
         params.password,
         cleanName,
-        params.role,
+        requestedRole,
         params.phone
       );
       if (!res.user) {
@@ -551,14 +659,14 @@ export const nfcService = {
         return { success: false, message: 'A user with this email already exists.' };
       }
 
-      createdUser = {
+      createdUser = normalizeUserRoleRecord({
         id: `usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         email: cleanEmail,
         full_name: cleanName,
-        role: params.role,
+        role: requestedRole,
         phone: params.phone?.trim() || undefined,
         created_at: new Date().toISOString(),
-      };
+      });
       const passwordHash = await bcrypt.hash(params.password, 10);
 
       existingUsers.unshift(createdUser);
@@ -570,8 +678,8 @@ export const nfcService = {
     // Auto-scaffold default NFC Digital Profile for the new user
     const initialProfile = await this.createProfileForUser(createdUser.id, {
       full_name: cleanName,
-      designation: params.designation?.trim() || 'Business Professional',
-      company_name: params.companyName?.trim() || 'High-Tech Enterprise Client',
+      designation: params.designation?.trim() || (requestedRole === 'admin' ? 'Platform Administrator' : 'Business Professional'),
+      company_name: params.companyName?.trim() || 'High-Tech Enterprise',
       product_type: 'business_card',
       phone: params.phone?.trim() || '',
       email: cleanEmail,
@@ -588,6 +696,7 @@ export const nfcService = {
     }
 
     notifyUpdate({ type: 'user_created', user: createdUser });
+    const roleLabel = requestedRole === 'admin' ? 'Admin' : 'Client';
     return {
       success: true,
       user: createdUser,
@@ -595,39 +704,42 @@ export const nfcService = {
       card: boundCard,
       needsEmailConfirm,
       message: boundCard
-        ? `User ${cleanName} created and card ${boundCard.card_uid} pre-assigned with 3-Year Free Hosting.`
-        : `User ${cleanName} created with default profile /${initialProfile.slug}.`,
+        ? `${roleLabel} ${cleanName} created and card ${boundCard.card_uid} pre-assigned with 3-Year Free Hosting.`
+        : `${roleLabel} ${cleanName} created with default profile /${initialProfile.slug}.`,
     };
   },
 
   async updateUserRole(targetUserId: string, newRole: 'user' | 'admin'): Promise<{ success: boolean; message: string }> {
     const actor = this.getCurrentUser();
-    if (!actor || actor.role !== 'admin') {
-      return { success: false, message: 'Unauthorized: Admin access required.' };
+    if (!actor || !isSuperAdminUser(actor)) {
+      return {
+        success: false,
+        message: 'Unauthorized: Only Super Admin (Avi Mistry) can promote or demote Admin accounts.',
+      };
     }
 
     const users = await this.getUsers();
     const target = users.find((u) => u.id === targetUserId);
     if (!target) return { success: false, message: 'User not found.' };
 
-    const adminCount = users.filter((u) => u.role === 'admin').length;
-    if (target.role === 'admin' && newRole === 'user' && adminCount <= 1) {
-      return { success: false, message: 'Cannot demote the last remaining Admin account.' };
+    if (isSuperAdminUser(target)) {
+      return {
+        success: false,
+        message: 'Super Admin (Avi Mistry) is permanently protected and cannot be demoted.',
+      };
     }
+
+    const safeRole: 'user' | 'admin' = newRole === 'admin' ? 'admin' : 'user';
 
     if (isSupabaseConfigured) {
-      await supabaseUsers.update(targetUserId, { role: newRole });
+      await supabaseUsers.update(targetUserId, { role: safeRole });
     }
 
-    const local = loadLocalUsers().map((u) => (u.id === targetUserId ? { ...u, role: newRole } : u));
+    const local = loadLocalUsers().map((u) => (u.id === targetUserId ? { ...u, role: safeRole } : u));
     saveLocalUsers(local);
 
-    if (actor.id === targetUserId) {
-      this.setCurrentUser({ ...actor, role: newRole });
-    }
-
-    notifyUpdate({ type: 'user_role_updated', targetUserId, newRole });
-    return { success: true, message: `${target.full_name} is now ${newRole.toUpperCase()}.` };
+    notifyUpdate({ type: 'user_role_updated', targetUserId, newRole: safeRole });
+    return { success: true, message: `${target.full_name} is now ${safeRole.toUpperCase()}.` };
   },
 
   // ---------------- PROFILES ----------------
@@ -800,15 +912,27 @@ export const nfcService = {
     return null;
   },
 
-  async saveProfile(profile: NfcProfile): Promise<NfcProfile> {
+  async saveProfileDetailed(
+    profile: NfcProfile
+  ): Promise<{ profile: NfcProfile; syncedToCloud: boolean; error?: string }> {
     const now = new Date().toISOString();
-    const cleanedLinks = (profile.social_links || []).map((l) => ({
-      ...l,
-      url: sanitizeExternalUrl(l.url, 'https://hightechenterprise.xyz'),
-    }));
+    const cleanedLinks = (Array.isArray(profile.social_links) ? profile.social_links : [])
+      .map((l, idx) => {
+        const normalizedUrl = normalizeSocialLinkUrl(l.platform, l.url);
+        return {
+          ...l,
+          id: l.id || `link-${Date.now()}-${idx}`,
+          title: (l.title || '').trim() || l.platform,
+          url: normalizedUrl,
+          display_order: typeof l.display_order === 'number' ? l.display_order : idx + 1,
+          is_active: l.is_active !== false,
+        };
+      })
+      .filter((l) => Boolean(l.url));
 
     const updated: NfcProfile = {
       ...profile,
+      slug: (profile.slug || '').trim().toLowerCase(),
       website: sanitizeExternalUrl(profile.website, ''),
       google_review_url: profile.google_review_url
         ? sanitizeExternalUrl(profile.google_review_url, '')
@@ -817,20 +941,52 @@ export const nfcService = {
       updated_at: now,
     };
 
+    let syncedToCloud = false;
+    let cloudError: string | undefined;
+    let finalProfile: NfcProfile = updated;
+
     if (isSupabaseConfigured) {
-      await supabaseProfiles.upsert(updated);
+      const cloudRes = await supabaseProfiles.upsertWithStatus(updated);
+      if (cloudRes.data && !cloudRes.error) {
+        syncedToCloud = true;
+        finalProfile = {
+          ...updated,
+          ...cloudRes.data,
+          theme_id: cloudRes.data.theme_id || updated.theme_id,
+          theme_mode: cloudRes.data.theme_mode || updated.theme_mode,
+          social_links:
+            Array.isArray(cloudRes.data.social_links)
+              ? cloudRes.data.social_links
+              : updated.social_links,
+        };
+      } else {
+        cloudError = cloudRes.error || 'Could not sync profile changes to Supabase.';
+      }
     }
 
     const local = loadLocalProfiles();
-    const index = local.findIndex((p) => p.id === updated.id);
+    const index = local.findIndex((p) => p.id === finalProfile.id);
     if (index >= 0) {
-      local[index] = updated;
+      local[index] = finalProfile;
     } else {
-      local.unshift(updated);
+      local.unshift(finalProfile);
     }
     saveLocalProfiles(local);
-    notifyUpdate({ type: 'profile_saved', profile: updated });
-    return updated;
+
+    if (syncedToCloud || !isSupabaseConfigured) {
+      notifyUpdate({ type: 'profile_saved', profile: finalProfile });
+    }
+
+    return {
+      profile: finalProfile,
+      syncedToCloud,
+      error: cloudError,
+    };
+  },
+
+  async saveProfile(profile: NfcProfile): Promise<NfcProfile> {
+    const res = await this.saveProfileDetailed(profile);
+    return res.profile;
   },
 
   async createProfileForUser(
@@ -980,7 +1136,7 @@ export const nfcService = {
     const profiles = await this.getProfiles();
     const target = profiles.find((p) => p.id === profileId);
     if (!target) return false;
-    if (target.user_id !== actor.id && actor.role !== 'admin') return false;
+    if (target.user_id !== actor.id && !isAdminUser(actor)) return false;
 
     if (isSupabaseConfigured) {
       await supabaseProfiles.delete(profileId);
@@ -1371,7 +1527,7 @@ export const nfcService = {
     const card = cards.find((c) => c.card_uid.toUpperCase() === cleanUid);
     if (!card) return { success: false, message: 'Card not found.' };
 
-    if (actor.role !== 'admin' && card.assigned_user_id !== actor.id) {
+    if (!isAdminUser(actor) && card.assigned_user_id !== actor.id) {
       return { success: false, message: 'Unauthorized: you can only modify your own cards.' };
     }
 
@@ -1419,7 +1575,7 @@ export const nfcService = {
     targetProfileId: string
   ): Promise<{ success: boolean; message: string; card?: NfcCard }> {
     const actor = this.getCurrentUser();
-    if (!actor || actor.role !== 'admin') {
+    if (!actor || !isAdminUser(actor)) {
       return { success: false, message: 'Unauthorized: Admin access required to transfer cards.' };
     }
 
@@ -1480,7 +1636,7 @@ export const nfcService = {
    */
   async extendHosting3Years(cardUid: string): Promise<{ success: boolean; message: string; card?: NfcCard }> {
     const actor = this.getCurrentUser();
-    if (!actor || actor.role !== 'admin') {
+    if (!actor || !isAdminUser(actor)) {
       return { success: false, message: 'Unauthorized: Admin access required to extend hosting.' };
     }
 
@@ -1532,7 +1688,7 @@ export const nfcService = {
       return { success: false, message: 'Card not found.' };
     }
 
-    const isAdmin = actor?.role === 'admin';
+    const isAdmin = isAdminUser(actor);
     const isOwner = card.assigned_user_id && (card.assigned_user_id === actor?.id || card.assigned_user_id === actorUserId);
     if (!isAdmin && !isOwner) {
       return { success: false, message: 'Unauthorized: you do not own this card.' };

@@ -1,22 +1,44 @@
 export type NfcProductType = 'business_card' | 'google_review' | 'social_share' | 'smart_ring';
 
+export type NfcProfileThemeId =
+  | 'royal-gold'
+  | 'executive-banner'
+  | 'atelier-portrait'
+  | 'bento-modular'
+  | 'swiss-monolith'
+  | 'emerald-salon';
+
+export type NfcProfileThemeMode = 'dark' | 'light';
+
 export type HostingStatus = 'unactivated' | 'active' | 'expiring_soon' | 'expired';
+
+export type NfcSocialPlatform =
+  | 'whatsapp'
+  | 'facebook'
+  | 'messenger'
+  | 'instagram'
+  | 'linkedin'
+  | 'youtube'
+  | 'tiktok'
+  | 'twitter'
+  | 'threads'
+  | 'telegram'
+  | 'snapchat'
+  | 'pinterest'
+  | 'discord'
+  | 'github'
+  | 'behance'
+  | 'dribbble'
+  | 'spotify'
+  | 'google_maps'
+  | 'bkash'
+  | 'nagad'
+  | 'website'
+  | 'custom';
 
 export interface NfcSocialLink {
   id: string;
-  platform:
-    | 'whatsapp'
-    | 'facebook'
-    | 'instagram'
-    | 'linkedin'
-    | 'youtube'
-    | 'tiktok'
-    | 'twitter'
-    | 'github'
-    | 'bkash'
-    | 'nagad'
-    | 'website'
-    | 'custom';
+  platform: NfcSocialPlatform;
   title: string;
   url: string;
   display_order: number;
@@ -34,6 +56,8 @@ export interface NfcProfile {
   bio: string;
   avatar_url: string;
   cover_url: string;
+  theme_id?: NfcProfileThemeId;
+  theme_mode?: NfcProfileThemeMode;
   theme_color: string;
   phone: string;
   email: string;
@@ -68,11 +92,13 @@ export interface NfcCard {
   updated_at?: string;
 }
 
+export type NfcUserRole = 'user' | 'admin' | 'super_admin';
+
 export interface NfcUser {
   id: string;
   email: string;
   full_name: string;
-  role: 'user' | 'admin';
+  role: NfcUserRole;
   phone?: string;
   created_at: string;
 }

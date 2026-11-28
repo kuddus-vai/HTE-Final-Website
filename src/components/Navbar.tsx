@@ -3,6 +3,7 @@ import { Logo } from './Logo';
 import { COMPANY_INFO } from '../data/mockData';
 import { PageId } from '../types';
 import { NfcUser } from '../types/nfc';
+import { isAdminUser } from '../services/nfcService';
 import { useLanguage } from '../context/LanguageContext';
 import { TRANSLATIONS } from '../data/translations';
 import { Button } from './ui/button';
@@ -202,7 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               )}
 
-              {currentUser?.role === 'admin' && (
+              {isAdminUser(currentUser) && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -330,7 +331,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <span>{currentUser ? 'My NFC Portal' : 'NFC Portal Sign In'}</span>
                 </Button>
-                {currentUser?.role === 'admin' ? (
+                {isAdminUser(currentUser) ? (
                   <Button
                     variant="outline"
                     size="sm"

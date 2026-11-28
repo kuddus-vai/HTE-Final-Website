@@ -4,6 +4,8 @@ import { PageId } from '../types';
 import { NfcCard, NfcProductType, NfcProfile, NfcUser } from '../types/nfc';
 import {
   getCardHostingInfo,
+  isAdminUser,
+  isSuperAdminUser,
   isSupabaseConfigured,
   nfcService,
   PRIMARY_ADMIN_EMAIL,
@@ -47,6 +49,8 @@ import {
   CalendarClock,
   Eye,
   EyeOff,
+  Crown,
+  Lock,
 } from 'lucide-react';
 
 interface AdminPageProps {
@@ -87,15 +91,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [cardQrMap, setCardQrMap] = useState<Record<string, string>>({});
 
-  // Inline 1-step first-admin setup state (when visiting /admin while signed out)
-  const [initEmail, setInitEmail] = useState(PRIMARY_ADMIN_EMAIL);
-  const [initName, setInitName] = useState(PRIMARY_ADMIN_NAME);
+  // Signed-out Admin gate state (live Supabase shows Sign In only; local preview allows 1-time bootstrap)
+  const [initEmail, setInitEmail] = useState(() => (isSupabaseConfigured ? '' : PRIMARY_ADMIN_EMAIL));
+  const [initName, setInitName] = useState(() => (isSupabaseConfigured ? '' : PRIMARY_ADMIN_NAME));
   const [initPassword, setInitPassword] = useState('');
   const [showInitPassword, setShowInitPassword] = useState(false);
   const [initError, setInitError] = useState('');
   const [initInfo, setInitInfo] = useState('');
   const [initBusy, setInitBusy] = useState(false);
-  const [adminGateTab, setAdminGateTab] = useState<'create' | 'signin'>('create');
+  const [adminGateTab, setAdminGateTab] = useState<'create' | 'signin'>(() =>
+    isSupabaseConfigured ? 'signin' : 'create'
+  );
   const [missingTables, setMissingTables] = useState<string[]>([]);
 
   // Toast / status banner
@@ -139,6 +145,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     fullName: string;
     email: string;
     password: string;
+    role: 'user' | 'admin';
     slug: string;
     cardUid?: string;
     pin?: string;
@@ -268,7 +275,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users.filter((u) => {
-      if (userRoleFilter !== 'all' && u.role !== userRoleFilter) return false;
+      if (userRoleFilter === 'admin' && !isAdminUser(u)) return false;
+      if (userRoleFilter === 'user' && isAdminUser(u)) return false;
       if (!q) return true;
       return (
         u.full_name.toLowerCase().includes(q) ||
@@ -338,15 +346,26 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  const openAddUserModal = (initialRole: 'user' | 'admin' = 'user') => {
+    const safeRole: 'user' | 'admin' =
+      initialRole === 'admin' && isSuperAdminUser(currentUser) ? 'admin' : 'user';
+    setOnboardingKit(null);
+    setNewUserRole(safeRole);
+    setNewUserPassword(generateTempPassword());
+    setAddUserModalOpen(true);
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsCreatingUser(true);
     try {
+      const requestedRole: 'user' | 'admin' =
+        newUserRole === 'admin' && isSuperAdminUser(currentUser) ? 'admin' : 'user';
       const res = await nfcService.createUserByAdmin({
         fullName: newUserName,
         email: newUserEmail,
         password: newUserPassword,
-        role: newUserRole,
+        role: requestedRole,
         designation: newUserDesignation,
         companyName: newUserCompany,
         phone: newUserPhone,
@@ -362,6 +381,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         fullName: res.user.full_name,
         email: res.user.email,
         password: newUserPassword,
+        role: requestedRole,
         slug: res.profile.slug,
         cardUid: res.card?.card_uid,
         pin: res.card?.activation_pin,
@@ -384,10 +404,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const handleCopyOnboardingKit = () => {
     if (!onboardingKit) return;
+    const isAdminKit = onboardingKit.role === 'admin';
     const lines = [
       `Welcome to High-Tech Enterprise Smart NFC, ${onboardingKit.fullName}!`,
       ``,
-      `Client Portal Login: https://hightechenterprise.xyz/login`,
+      `Account Role: ${isAdminKit ? 'Administrator (/admin + /dashboard)' : 'Client Member (/dashboard)'}`,
+      `Portal Login: https://hightechenterprise.xyz/login`,
       `Email: ${onboardingKit.email}`,
       `Temporary Password: ${onboardingKit.password}`,
       `Live Profile URL: https://hightechenterprise.xyz/${onboardingKit.slug}`,
@@ -397,7 +419,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             `Dynamic Card URL: https://hightechenterprise.xyz/${onboardingKit.cardUid}`,
             `3-Year Free Cloud Hosting: ACTIVE`,
           ]
-        : [`Setup / Bind Card URL: https://hightechenterprise.xyz/setup`]),
+        : isAdminKit
+          ? [`Admin Console URL: https://hightechenterprise.xyz/admin`]
+          : [`Setup / Bind Card URL: https://hightechenterprise.xyz/setup`]),
     ].join('\n');
     navigator.clipboard.writeText(lines);
     setCopiedKit(true);
@@ -451,6 +475,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   const handleRoleToggle = async (u: NfcUser) => {
+    if (!isSuperAdminUser(currentUser)) {
+      showBanner('error', 'Only Super Admin (Avi Mistry) can promote or demote Admin roles.');
+      return;
+    }
+    if (isSuperAdminUser(u)) {
+      showBanner('error', 'Super Admin (Avi Mistry) is permanently protected and cannot be changed.');
+      return;
+    }
     const nextRole = u.role === 'admin' ? 'user' : 'admin';
     const res = await nfcService.updateUserRole(u.id, nextRole);
     showBanner(res.success ? 'success' : 'error', res.message);
@@ -474,7 +506,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
-  // ---------- Role Guard & Inline 1-Step First Admin Setup ----------
+  // ---------- Role Guard & Admin Sign-In Gate ----------
   const handleInlineAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setInitError('');
@@ -485,7 +517,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
     setInitBusy(true);
     try {
-      if (adminGateTab === 'signin') {
+      const shouldCreateLocalAdmin = !isSupabaseConfigured && !nfcService.hasInitializedLocalAdmin() && adminGateTab === 'create';
+      if (!shouldCreateLocalAdmin) {
         const res = await nfcService.authenticateUser(initEmail, initPassword);
         if (!res.success || !res.user) {
           setInitError(res.message);
@@ -522,194 +555,121 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   if (!currentUser) {
-    const canBootstrapInline = isSupabaseConfigured || !nfcService.hasInitializedLocalAdmin();
-    if (canBootstrapInline) {
-      return (
-        <div className="max-w-md mx-auto px-4 py-12 space-y-5">
-          <div className="text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-orange-500/10 border border-orange-500/30 text-[#FF6B00] flex items-center justify-center mx-auto">
-              <KeyRound className="w-6 h-6" />
-            </div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
-              {adminGateTab === 'create' ? 'Create Your First Admin' : 'Admin Sign In'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              {isSupabaseConfigured
-                ? 'Supabase is connected. Create your owner account once or sign in below to unlock /admin.'
-                : 'Your owner email is pre-filled below. Set your private password once to unlock the Admin Console.'}
-            </p>
+    const isLocalFirstRun = !isSupabaseConfigured && !nfcService.hasInitializedLocalAdmin();
+    return (
+      <div className="max-w-md mx-auto px-4 py-12 space-y-5">
+        <div className="text-center space-y-2">
+          <div className="w-12 h-12 rounded-2xl bg-orange-500/10 border border-orange-500/30 text-[#FF6B00] flex items-center justify-center mx-auto">
+            <KeyRound className="w-6 h-6" />
           </div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+            {isLocalFirstRun ? 'Initialize Super Admin (Preview)' : 'Admin Console Sign In'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            {isLocalFirstRun
+              ? 'Set your private Super Admin password once to unlock the local preview Admin Console.'
+              : 'Sign in with an authorized Administrator or Super Admin account to access /admin.'}
+          </p>
+        </div>
 
-          {isSupabaseConfigured && missingTables.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 space-y-2.5">
-              <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
-                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-bold">Step 0: Create Supabase Tables</div>
-                  <div className="text-[11px]">
-                    Missing: <span className="font-mono font-semibold">{missingTables.join(', ')}</span>. Paste this SQL into Supabase → SQL Editor → Run.
-                  </div>
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full text-xs font-bold"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(SUPABASE_NFC_SCHEMA_SQL);
-                  setCopiedSql(true);
-                  setTimeout(() => setCopiedSql(false), 3000);
-                }}
-              >
-                {copiedSql ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedSql ? 'Copied Full Supabase SQL!' : 'Copy Supabase SQL Setup Script'}
-              </Button>
+        <form
+          onSubmit={handleInlineAdminSubmit}
+          className="p-6 rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-4 shadow-sm"
+        >
+          {initError && (
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-300 font-medium">
+              {initError}
             </div>
           )}
 
-          {isSupabaseConfigured && (
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setAdminGateTab('create');
-                  setInitError('');
-                }}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                  adminGateTab === 'create'
-                    ? 'bg-[#FF6B00] text-white'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Create First Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdminGateTab('signin');
-                  setInitError('');
-                }}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                  adminGateTab === 'signin'
-                    ? 'bg-white dark:bg-zinc-950 text-slate-900 dark:text-white'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Already Created? Sign In
-              </button>
+          {initInfo && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+              {initInfo}
             </div>
           )}
 
-          <form
-            onSubmit={handleInlineAdminSubmit}
-            className="p-6 rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-4 shadow-sm"
-          >
-            {initError && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-300 font-medium">
-                {initError}
-              </div>
-            )}
-
-            {initInfo && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                {initInfo}
-              </div>
-            )}
-
-            {adminGateTab === 'create' && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Admin Name</label>
-                <input
-                  type="text"
-                  value={initName}
-                  onChange={(e) => setInitName(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#FF6B00]"
-                />
-              </div>
-            )}
-
+          {isLocalFirstRun && (
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Admin Email</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Super Admin Name</label>
               <input
-                type="email"
-                value={initEmail}
-                onChange={(e) => setInitEmail(e.target.value)}
+                type="text"
+                value={initName}
+                onChange={(e) => setInitName(e.target.value)}
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#FF6B00]"
               />
             </div>
+          )}
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {adminGateTab === 'create' ? 'Set Admin Password' : 'Admin Password'}{' '}
-                <span className="text-slate-400 font-normal">(min 6 chars)</span>
-              </label>
-              <div className="relative">
-                <input
-                  type={showInitPassword ? 'text' : 'password'}
-                  value={initPassword}
-                  onChange={(e) => setInitPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                  minLength={6}
-                  autoFocus
-                  className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#FF6B00]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowInitPassword((v) => !v)}
-                  aria-label={showInitPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  {showInitPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Admin Email</label>
+            <input
+              type="email"
+              value={initEmail}
+              onChange={(e) => setInitEmail(e.target.value)}
+              placeholder="admin@company.com"
+              required
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#FF6B00]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {isLocalFirstRun ? 'Set Super Admin Password' : 'Password'}{' '}
+              <span className="text-slate-400 font-normal">(min 6 chars)</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showInitPassword ? 'text' : 'password'}
+                value={initPassword}
+                onChange={(e) => setInitPassword(e.target.value)}
+                placeholder="Enter your password"
+                required
+                minLength={6}
+                autoFocus
+                className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#FF6B00]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowInitPassword((v) => !v)}
+                aria-label={showInitPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                {showInitPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
+          </div>
 
-            <Button type="submit" variant="default" size="lg" className="w-full font-bold" disabled={initBusy}>
-              {initBusy
-                ? 'Authenticating...'
-                : adminGateTab === 'create'
-                  ? 'Create Admin & Open Console'
-                  : 'Sign In to Admin Console'}
-            </Button>
-
-            <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
-              {isSupabaseConfigured
-                ? 'Authenticated securely via Supabase Auth & Row Level Security.'
-                : 'Your password is salted and hashed with bcrypt — never stored in plain text.'}
-            </p>
-          </form>
-        </div>
-      );
-    }
-
-    return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-5">
-        <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/30 text-[#FF6B00] flex items-center justify-center mx-auto">
-          <KeyRound className="w-7 h-7" />
-        </div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
-          Admin Authentication Required
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Sign in with your administrator account (<strong className="text-slate-900 dark:text-white">{PRIMARY_ADMIN_EMAIL}</strong>) to manage NFC batches, client users, 3-year hosting renewals, and card lifecycle controls.
-        </p>
-        <div className="flex justify-center gap-3">
-          <Button variant="default" onClick={() => onNavigate('login')}>
-            Sign In to Admin Console
+          <Button type="submit" variant="default" size="lg" className="w-full font-bold" disabled={initBusy}>
+            {initBusy
+              ? 'Authenticating...'
+              : isLocalFirstRun
+                ? 'Initialize Super Admin & Open Console'
+                : 'Sign In to Admin Console'}
           </Button>
-          <Button variant="outline" onClick={() => onNavigate('nfc')}>
-            Back to NFC Overview
-          </Button>
-        </div>
+
+          <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <button
+              type="button"
+              onClick={() => onNavigate('login')}
+              className="hover:text-[#FF6B00] font-semibold cursor-pointer"
+            >
+              Client Login (/login)
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('nfc')}
+              className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              NFC Overview
+            </button>
+          </div>
+        </form>
       </div>
     );
   }
 
-  if (currentUser.role !== 'admin') {
+  if (!isAdminUser(currentUser)) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-5">
         <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
@@ -732,6 +692,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       </div>
     );
   }
+
+  const currentUserIsSuperAdmin = isSuperAdminUser(currentUser);
 
   const navItems: { id: AdminSection; label: string; icon: React.ReactNode; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
@@ -759,10 +721,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         {/* Persistent Left Sidebar (256px desktop, hidden on print) */}
         <aside className="print-hidden w-full lg:w-64 shrink-0 rounded-2xl bg-white dark:bg-[#0B0F1A] border border-slate-200 dark:border-zinc-800 p-4 space-y-4 lg:sticky lg:top-28">
           <div className="pb-3 border-b border-slate-200 dark:border-zinc-800">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#D45500] dark:text-[#FF8A33]">
-                HTE NFC ADMIN
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              {currentUserIsSuperAdmin ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300">
+                  <Crown className="w-3 h-3" />
+                  SUPER ADMIN
+                </span>
+              ) : (
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#D45500] dark:text-[#FF8A33]">
+                  HTE NFC ADMIN
+                </span>
+              )}
               <span
                 className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${
                   isSupabaseConfigured
@@ -773,7 +742,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 {isSupabaseConfigured ? 'SUPABASE' : 'PREVIEW'}
               </span>
             </div>
-            <p className="text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">
+            <p className="text-sm font-bold text-slate-900 dark:text-white mt-1.5 truncate">
               {currentUser.full_name}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono">
@@ -848,15 +817,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </h1>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {currentUserIsSuperAdmin && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openAddUserModal('admin')}
+                  className="whitespace-nowrap shrink-0 text-xs font-bold border-amber-400/60 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-amber-600 dark:text-amber-400" />
+                  Add Admin
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setOnboardingKit(null);
-                  setNewUserPassword(generateTempPassword());
-                  setAddUserModalOpen(true);
-                }}
+                onClick={() => openAddUserModal('user')}
                 className="whitespace-nowrap shrink-0 text-xs font-semibold border-slate-300 dark:border-zinc-700"
               >
                 <UserPlus className="w-3.5 h-3.5 mr-1.5 text-[#FF6B00]" />
@@ -1083,7 +1059,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {(['all', 'user', 'admin'] as const).map((r) => (
                     <button
                       key={r}
@@ -1098,6 +1074,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       {r === 'all' ? 'All Roles' : r === 'admin' ? 'Admins' : 'Customers'}
                     </button>
                   ))}
+                  {currentUserIsSuperAdmin && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => openAddUserModal('admin')}
+                      className="text-xs font-bold h-8"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+                      + Add Admin
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -1127,7 +1114,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <tr>
                           <td colSpan={6} className="py-10 text-center space-y-2">
                             <p className="text-slate-500 dark:text-slate-400">No users match your search filter.</p>
-                            <Button size="sm" onClick={() => setAddUserModalOpen(true)}>
+                            <Button size="sm" onClick={() => openAddUserModal('user')}>
                               + Add Client User
                             </Button>
                           </td>
@@ -1138,23 +1125,36 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           const uProfiles = profiles.filter((p) => p.user_id === u.id);
                           const uCards = cards.filter((c) => c.assigned_user_id === u.id);
                           const isExpanded = expandedUserId === u.id;
+                          const rowIsSuperAdmin = isSuperAdminUser(u);
                           return (
                             <React.Fragment key={u.id}>
                               <tr className="hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors">
                                 <td className="py-3 px-4">
-                                  <div className="font-semibold text-slate-900 dark:text-white">{u.full_name}</div>
+                                  <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <span>{u.full_name}</span>
+                                    {rowIsSuperAdmin && (
+                                      <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                    )}
+                                  </div>
                                   <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{u.email}</div>
                                 </td>
                                 <td className="py-3 px-4">
-                                  <span
-                                    className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                                      u.role === 'admin'
-                                        ? 'bg-orange-50 dark:bg-orange-500/15 text-[#D45500] dark:text-[#FF8A33]'
-                                        : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300'
-                                    }`}
-                                  >
-                                    {u.role}
-                                  </span>
+                                  {rowIsSuperAdmin ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300">
+                                      <Crown className="w-3 h-3" />
+                                      SUPER ADMIN
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                                        u.role === 'admin'
+                                          ? 'bg-orange-50 dark:bg-orange-500/15 text-[#D45500] dark:text-[#FF8A33]'
+                                          : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300'
+                                      }`}
+                                    >
+                                      {u.role === 'admin' ? 'ADMIN' : 'CUSTOMER'}
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                                   {uProfiles.length}
@@ -1167,13 +1167,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 </td>
                                 <td className="py-3 px-4 text-right">
                                   <div className="inline-flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRoleToggle(u)}
-                                      className="px-2 py-1 rounded border border-slate-200 dark:border-zinc-700 hover:border-[#FF6B00] text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-                                    >
-                                      {u.role === 'admin' ? 'Make Customer' : 'Make Admin'}
-                                    </button>
+                                    {rowIsSuperAdmin ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded border border-amber-500/30 bg-amber-500/10 text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-300">
+                                        <Lock className="w-3 h-3" />
+                                        Protected Owner
+                                      </span>
+                                    ) : currentUserIsSuperAdmin ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRoleToggle(u)}
+                                        className="px-2 py-1 rounded border border-slate-200 dark:border-zinc-700 hover:border-[#FF6B00] text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                                      >
+                                        {u.role === 'admin' ? 'Make Customer' : 'Make Admin'}
+                                      </button>
+                                    ) : (
+                                      <span className="text-[10px] font-mono text-slate-400 px-1.5">
+                                        Super Admin only
+                                      </span>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => setExpandedUserId(isExpanded ? null : u.id)}
@@ -1854,6 +1865,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {/* ==================== SECTION 6: SUPABASE DATABASE & RLS SETUP ==================== */}
           {activeSection === 'supabase' && (
             <div className="space-y-5">
+              {isSupabaseConfigured && missingTables.length > 0 && (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold">Database Tables Pending Setup</div>
+                    <p className="text-[11px] mt-0.5">
+                      Missing table(s): <span className="font-mono font-semibold">{missingTables.join(', ')}</span>. Copy the SQL script below and run it once in Supabase SQL Editor.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div className="p-5 rounded-xl bg-white dark:bg-[#0B0F1A] border border-slate-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
                   {isSupabaseConfigured ? (
@@ -1901,9 +1924,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </p>
                 </div>
                 <div className="p-4 rounded-xl bg-white dark:bg-[#0B0F1A] border border-slate-200 dark:border-zinc-800 space-y-1.5">
-                  <div className="font-mono text-[11px] font-bold text-[#FF6B00]">STEP 3 • PROMOTE FIRST ADMIN</div>
+                  <div className="font-mono text-[11px] font-bold text-[#FF6B00]">STEP 3 • SUPER ADMIN &amp; TEAM ADMINS</div>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Register once at <code className="font-mono">/login</code>, then run the last commented line of the SQL script to set your account&apos;s <code className="font-mono">role = &apos;admin&apos;</code>. Sign out and sign back in to unlock <code className="font-mono">/admin</code>.
+                    <strong>Avi Mistry</strong> is automatically assigned <code className="font-mono">super_admin</code>. Additional administrators can only be added or promoted by the Super Admin inside <code className="font-mono">/admin → Users &amp; Clients → + Add Admin</code>.
                   </p>
                 </div>
               </div>
@@ -2030,9 +2053,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
-                {onboardingKit ? 'Client Account Created — Onboarding Kit' : 'Add New Client User'}
-              </h3>
+              <div className="flex items-center gap-2">
+                {newUserRole === 'admin' && !onboardingKit && (
+                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-600 dark:text-amber-300">
+                    <ShieldCheck className="w-4 h-4" />
+                  </span>
+                )}
+                <h3 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                  {onboardingKit
+                    ? onboardingKit.role === 'admin'
+                      ? 'Administrator Created — Credentials Kit'
+                      : 'Client Account Created — Onboarding Kit'
+                    : newUserRole === 'admin'
+                      ? 'Add New Administrator'
+                      : 'Add New Client User'}
+                </h3>
+              </div>
               <button type="button" onClick={() => setAddUserModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
@@ -2043,17 +2079,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
                   <div className="font-bold flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4" />
-                    Account &amp; Digital Profile Ready!
+                    {onboardingKit.role === 'admin'
+                      ? 'Administrator Account & Digital Profile Ready!'
+                      : 'Account & Digital Profile Ready!'}
                   </div>
                   {onboardingKit.needsEmailConfirm && (
                     <p className="text-[11px]">
-                      Note: Supabase sent a confirmation email to {onboardingKit.email}. Remind the client to confirm their email or disable Confirm Email in Supabase Auth settings for instant sign-in.
+                      Note: Supabase sent a confirmation email to {onboardingKit.email}. Remind them to confirm their email or disable Confirm Email in Supabase Auth settings for instant sign-in.
                     </p>
                   )}
                 </div>
 
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 font-mono text-xs space-y-1.5 text-slate-800 dark:text-slate-200">
-                  <div><strong>Client:</strong> {onboardingKit.fullName}</div>
+                  <div><strong>Name:</strong> {onboardingKit.fullName}</div>
+                  <div><strong>Role:</strong> {onboardingKit.role === 'admin' ? 'ADMINISTRATOR (/admin + /dashboard)' : 'CUSTOMER (/dashboard)'}</div>
                   <div><strong>Login URL:</strong> https://hightechenterprise.xyz/login</div>
                   <div><strong>Email:</strong> {onboardingKit.email}</div>
                   <div><strong>Temp Password:</strong> {onboardingKit.password}</div>
@@ -2069,7 +2108,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <Button variant="default" size="sm" onClick={handleCopyOnboardingKit} className="flex-1">
                     {copiedKit ? <Check className="w-4 h-4 mr-1.5" /> : <Copy className="w-4 h-4 mr-1.5" />}
-                    {copiedKit ? 'Copied Kit for WhatsApp/Email!' : 'Copy Client Onboarding Kit'}
+                    {copiedKit
+                      ? 'Copied Kit for WhatsApp/Email!'
+                      : onboardingKit.role === 'admin'
+                        ? 'Copy Admin Credentials Kit'
+                        : 'Copy Client Onboarding Kit'}
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setAddUserModalOpen(false)}>
                     Done
@@ -2078,6 +2121,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             ) : (
               <form onSubmit={handleCreateUser} className="space-y-4">
+                {newUserRole === 'admin' && currentUserIsSuperAdmin && (
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300/70 dark:border-amber-500/30 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                    <Crown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Super Admin Action:</strong> This account will receive <strong>Administrator</strong> access to manage clients, mint NFC batches, and transfer cards. Only Super Admin (Avi Mistry) can create or remove Admins.
+                    </span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name *</label>
@@ -2086,7 +2138,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       required
                       value={newUserName}
                       onChange={(e) => setNewUserName(e.target.value)}
-                      placeholder="e.g. Rahim Ahmed"
+                      placeholder={newUserRole === 'admin' ? 'e.g. Operations Manager' : 'e.g. Rahim Ahmed'}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
@@ -2097,7 +2149,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       required
                       value={newUserEmail}
                       onChange={(e) => setNewUserEmail(e.target.value)}
-                      placeholder="rahim@company.com"
+                      placeholder={newUserRole === 'admin' ? 'admin@company.com' : 'rahim@company.com'}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
@@ -2124,14 +2176,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Account Role</label>
-                    <select
-                      value={newUserRole}
-                      onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
-                    >
-                      <option value="user">Customer (/dashboard only)</option>
-                      <option value="admin">Administrator (/admin + /dashboard)</option>
-                    </select>
+                    {currentUserIsSuperAdmin ? (
+                      <select
+                        value={newUserRole}
+                        onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      >
+                        <option value="user">Customer (/dashboard only)</option>
+                        <option value="admin">Administrator (/admin + /dashboard)</option>
+                      </select>
+                    ) : (
+                      <div className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs text-slate-600 dark:text-slate-400">
+                        Customer (/dashboard only)
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Designation (Optional)</label>
@@ -2139,7 +2197,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       type="text"
                       value={newUserDesignation}
                       onChange={(e) => setNewUserDesignation(e.target.value)}
-                      placeholder="Managing Director"
+                      placeholder={newUserRole === 'admin' ? 'Operations Administrator' : 'Managing Director'}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
@@ -2149,7 +2207,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       type="text"
                       value={newUserCompany}
                       onChange={(e) => setNewUserCompany(e.target.value)}
-                      placeholder="Dhaka Logistics Ltd."
+                      placeholder="High-Tech Enterprise"
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
@@ -2176,7 +2234,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       onChange={(e) => setNewUserCardUid(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-xs font-mono text-slate-900 dark:text-white"
                     >
-                      <option value="">None (Customer binds later via /setup)</option>
+                      <option value="">None (Bind later via /setup)</option>
                       {unactivatedCards.map((c) => (
                         <option key={c.id} value={c.card_uid}>
                           {c.card_uid} ({PRODUCT_LABELS[c.product_type]})
@@ -2191,7 +2249,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     Cancel
                   </Button>
                   <Button type="submit" variant="default" size="sm" disabled={isCreatingUser}>
-                    {isCreatingUser ? 'Provisioning...' : 'Create Client & Profile'}
+                    {isCreatingUser
+                      ? 'Provisioning...'
+                      : newUserRole === 'admin'
+                        ? 'Create Admin & Profile'
+                        : 'Create Client & Profile'}
                   </Button>
                 </div>
               </form>
