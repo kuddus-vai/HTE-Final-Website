@@ -66,10 +66,10 @@ export const FaqAccordion: React.FC = () => {
             <HelpCircle className="w-3.5 h-3.5 text-[#FF8A33]" />
             <span>{isBn ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'FREQUENTLY ASKED QUESTIONS'}</span>
           </Badge>
-          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight">
             {isBn ? 'স্বচ্ছ তথ্য ও স্পষ্ট উত্তর' : 'Clear Answers to Common Questions'}
           </h2>
-          <p className="text-slate-400 text-sm sm:text-base max-w-xl mx-auto">
+          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base max-w-xl mx-auto">
             {isBn 
               ? 'আমাদের সিস্টেম আর্কিটেকচার, ডেলিভারি টাইম ও পারফরম্যান্স নিয়ে আপনার প্রয়োজনীয় প্রশ্নের উত্তর।'
               : 'Everything you need to know about our web engineering, AI UGC ads, and automation deployments.'}

@@ -8,8 +8,8 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-2xl border border-white/10 bg-[#0C101C]/80 text-slate-100 backdrop-blur-xl transition-all duration-300 shadow-xl",
-      glow && "hover:border-[#FF6B00]/40 hover:shadow-[0_0_30px_rgba(255,107,0,0.15)]",
+      "rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0C101C]/80 text-slate-900 dark:text-slate-100 backdrop-blur-xl transition-all duration-300 shadow-sm hover:shadow-md dark:shadow-xl",
+      glow && "hover:border-[#FF6B00]/40 hover:shadow-[0_10px_30px_rgba(255,107,0,0.12)] dark:hover:shadow-[0_0_30px_rgba(255,107,0,0.15)]",
       className
     )}
     {...props}
@@ -36,7 +36,7 @@ const CardTitle = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "text-xl font-bold font-['Outfit',sans-serif] leading-tight tracking-tight text-white",
+      "text-xl font-bold font-['Outfit',sans-serif] leading-tight tracking-tight text-slate-900 dark:text-white",
       className
     )}
     {...props}
@@ -50,7 +50,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-sm text-slate-400 leading-relaxed", className)}
+    className={cn("text-sm text-slate-600 dark:text-slate-400 leading-relaxed", className)}
     {...props}
   />
 ));
@@ -70,7 +70,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center p-6 pt-0 border-t border-white/5", className)}
+    className={cn("flex items-center p-6 pt-0 border-t border-slate-100 dark:border-white/5", className)}
     {...props}
   />
 ));

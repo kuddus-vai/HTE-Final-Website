@@ -231,7 +231,7 @@ export const WhatsAppSimulator: React.FC<{ onOpenDemoModal: () => void }> = ({ o
   };
 
   return (
-    <section id="live-simulator" className="py-20 bg-[#070A11] relative overflow-hidden">
+    <section id="live-simulator" className="py-20 bg-slate-100/60 dark:bg-[#070A11] relative overflow-hidden transition-colors">
       {/* Background accents */}
       <div className="absolute top-1/2 left-0 w-96 h-96 bg-[#FF6B00]/10 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />
@@ -240,18 +240,18 @@ export const WhatsAppSimulator: React.FC<{ onOpenDemoModal: () => void }> = ({ o
         
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FF6B00]/10 border border-[#FF6B00]/30 text-xs font-mono font-semibold text-[#FF8A33] mb-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-[#FF6B00]/10 border border-orange-200 dark:border-[#FF6B00]/30 text-xs font-mono font-semibold text-[#D45500] dark:text-[#FF8A33] mb-4 shadow-xs">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{language === 'bn' ? 'ইন্টারঅ্যাকটিভ লাইভ টেস্ট ড্রাইভ' : 'Interactive Production Simulator'}</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white font-['Outfit',sans-serif]">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
             {language === 'bn' ? (
-              <>সরাসরি টেস্ট করুন <span className="text-[#FF7A00]">এআই অটো-রিপ্লাই বট</span></>
+              <>সরাসরি টেস্ট করুন <span className="text-[#FF6B00] dark:text-[#FF7A00]">এআই অটো-রিপ্লাই বট</span></>
             ) : (
-              <>Experience the <span className="text-[#FF7A00]">AI Auto-Reply Bot</span> Live</>
+              <>Experience the <span className="text-[#FF6B00] dark:text-[#FF7A00]">AI Auto-Reply Bot</span> Live</>
             )}
           </h2>
-          <p className="mt-4 text-slate-300 text-sm sm:text-base">
+          <p className="mt-4 text-slate-600 dark:text-slate-300 text-sm sm:text-base">
             {language === 'bn'
               ? 'আমাদের বুদ্ধিমান হোয়াটসঅ্যাপ সিস্টেম কীভাবে চোখের পলকে উত্তর দেয় তা সরাসরি পরীক্ষা করুন। নিচের অপশনে ট্যাপ করুন অথবা যেকোনো প্রশ্ন লিখে পাঠান।'
               : 'Test how our intelligent WhatsApp system responds in real time. Choose a sample prompt or ask anything to see the instant reply and live CRM synchronization.'}
@@ -262,7 +262,7 @@ export const WhatsAppSimulator: React.FC<{ onOpenDemoModal: () => void }> = ({ o
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start max-w-6xl mx-auto">
           
           {/* WhatsApp Interactive Mockup (7 cols) */}
-          <div className="lg:col-span-7 bg-[#0E1422] rounded-3xl border border-white/15 shadow-[0_25px_60px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col h-[640px]">
+          <div className="lg:col-span-7 bg-[#0E1422] rounded-3xl border border-slate-300 dark:border-white/15 shadow-xl overflow-hidden flex flex-col h-[640px]">
             
             {/* Phone Top Header (Official WhatsApp Brand Look) */}
             <div className="bg-[#121B22] px-4 py-3.5 border-b border-white/10 flex items-center justify-between text-white">
@@ -415,40 +415,40 @@ export const WhatsAppSimulator: React.FC<{ onOpenDemoModal: () => void }> = ({ o
           <div className="lg:col-span-5 space-y-5">
             
             {/* Real-time telemetry card */}
-            <div className="p-6 rounded-3xl bg-[#0E131F] border border-white/15 shadow-xl">
-              <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#0E131F] border border-slate-200 dark:border-white/15 shadow-sm">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10 mb-4">
                 <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></div>
-                  <span className="font-mono text-xs font-bold text-white uppercase tracking-wider">
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse"></div>
+                  <span className="font-mono text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                     {language === 'bn' ? 'অটোমেশন ইঞ্জিন টেলিমেট্রি' : 'Autonomous Engine Telemetry'}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-[#FF8A33] bg-[#FF6B00]/10 px-2 py-0.5 rounded">
+                <span className="text-[10px] font-mono text-[#D45500] dark:text-[#FF8A33] bg-orange-50 dark:bg-[#FF6B00]/10 border border-orange-200 dark:border-transparent px-2 py-0.5 rounded">
                   {language === 'bn' ? 'সক্রিয় লিংক' : 'Active Link'}
                 </span>
               </div>
 
               <div className="space-y-3 font-mono text-xs">
-                <div className="p-3 rounded-xl bg-[#080B12] border border-white/5 flex items-center justify-between">
-                  <span className="text-slate-400">{language === 'bn' ? 'চিহ্নিত উদ্দেশ্য:' : 'Classified Intent:'}</span>
-                  <span className="text-white font-semibold text-right">{activeLog.intent}</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#080B12] border border-slate-100 dark:border-white/5 flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">{language === 'bn' ? 'চিহ্নিত উদ্দেশ্য:' : 'Classified Intent:'}</span>
+                  <span className="text-slate-900 dark:text-white font-semibold text-right">{activeLog.intent}</span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#080B12] border border-white/5 flex items-center justify-between">
-                  <span className="text-slate-400">{language === 'bn' ? 'মডেল কনফিডেন্স:' : 'Model Confidence:'}</span>
-                  <span className="text-emerald-400 font-semibold">{activeLog.confidence}</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#080B12] border border-slate-100 dark:border-white/5 flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">{language === 'bn' ? 'মডেল কনফিডেন্স:' : 'Model Confidence:'}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{activeLog.confidence}</span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#080B12] border border-white/5 flex items-center justify-between">
-                  <span className="text-slate-400">{language === 'bn' ? 'টার্নঅ্যারাউন্ড গতি:' : 'Turnaround Latency:'}</span>
-                  <span className="text-amber-400 font-semibold">{activeLog.latency}</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#080B12] border border-slate-100 dark:border-white/5 flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">{language === 'bn' ? 'টার্নঅ্যারাউন্ড গতি:' : 'Turnaround Latency:'}</span>
+                  <span className="text-amber-600 dark:text-amber-400 font-semibold">{activeLog.latency}</span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#FF6B00]/10 border border-[#FF6B00]/30">
-                  <div className="text-[10px] uppercase tracking-wider text-[#FF8A33] font-bold mb-1">
+                <div className="p-3.5 rounded-xl bg-orange-50/80 dark:bg-[#FF6B00]/10 border border-orange-200 dark:border-[#FF6B00]/30">
+                  <div className="text-[10px] uppercase tracking-wider text-[#D45500] dark:text-[#FF8A33] font-bold mb-1">
                     {language === 'bn' ? 'ট্রিগার হওয়া সিআরএম / অটোমেশন ইভেন্ট' : 'Triggered CRM / Automation Event'}
                   </div>
-                  <div className="text-slate-200 text-xs">
+                  <div className="text-slate-800 dark:text-slate-200 text-xs">
                     {activeLog.crmAction}
                   </div>
                 </div>
@@ -456,23 +456,23 @@ export const WhatsAppSimulator: React.FC<{ onOpenDemoModal: () => void }> = ({ o
             </div>
 
             {/* Why This Matters Callout */}
-            <div className="p-6 rounded-3xl bg-gradient-to-br from-[#121A2C] to-[#0A0E17] border border-white/10 shadow-lg">
-              <h3 className="text-base font-bold text-white flex items-center gap-2 font-['Outfit',sans-serif]">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <div className="p-6 rounded-3xl bg-white dark:bg-gradient-to-br dark:from-[#121A2C] dark:to-[#0A0E17] border border-slate-200 dark:border-white/10 shadow-sm">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 font-['Outfit',sans-serif]">
+                <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 <span>{language === 'bn' ? 'কেন ২০২৬ সালে ৭০% অটোমেশন অপরিহার্য' : 'Why 70% Automation Wins in 2026'}</span>
               </h3>
-              <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {language === 'bn'
                   ? 'বাংলাদেশে এবং বিশ্বব্যাপী এখন কাস্টমাররা হোয়াটসঅ্যাপে কেনাকাটা করেন। রিপ্লাই দিতে ৫ মিনিটের বেশি দেরি হলে ৬০% ক্রেতা অন্য পেজে চলে যান। হাই-টেক এন্টারপ্রাইজ কাস্টমারকে সাথে সাথেই রিপ্লাই দিয়ে নিশ্চিত অর্ডারে পরিণত করে।'
                   : 'In Bangladesh and globally, customers buy on WhatsApp. If your response takes more than 5 minutes, 60% of leads message your competitor. High-Tech Enterprise locks in the customer at the exact second they are ready to purchase.'}
               </p>
 
-              <div className="mt-5 pt-4 border-t border-white/10 flex flex-col gap-2.5">
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-white/10 flex flex-col gap-2.5">
                 <a
                   href={COMPANY_INFO.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-lg"
+                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-sm"
                 >
                   <MessageSquareCode className="w-4 h-4" />
                   <span>{language === 'bn' ? `আপনার ফোনে টেস্ট করুন: ${COMPANY_INFO.phone}` : `Test on Your Real Phone: ${COMPANY_INFO.phone}`}</span>
@@ -480,9 +480,9 @@ export const WhatsAppSimulator: React.FC<{ onOpenDemoModal: () => void }> = ({ o
 
                 <button
                   onClick={onOpenDemoModal}
-                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-white bg-white/5 hover:bg-white/10 border border-white/15 transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-slate-800 dark:text-white bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 transition-colors cursor-pointer shadow-xs"
                 >
-                  <Sparkles className="w-4 h-4 text-[#FF7A00]" />
+                  <Sparkles className="w-4 h-4 text-[#FF6B00] dark:text-[#FF7A00]" />
                   <span>{language === 'bn' ? 'আমার ব্যবসার জন্য এটি তৈরি করতে চাই' : 'Build This For My Business'}</span>
                 </button>
               </div>

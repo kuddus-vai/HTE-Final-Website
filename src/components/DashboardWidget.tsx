@@ -189,27 +189,27 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
     return prof?.theme_color || '#FF6B00';
   }, [selectedProfileScope, profiles]);
 
-  // Custom Dark Recharts Tooltip
-  const CustomTooltip = ({ active, payload, label }: any) => {
+  // Custom Recharts Tooltip (Theme-aware)
+  const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload as DailyAggregatedPoint;
       return (
-        <div className="bg-[#090D18]/95 border border-white/20 p-3 rounded-2xl shadow-2xl backdrop-blur-md text-xs space-y-2">
-          <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-1.5">
-            <span className="font-bold text-white font-mono">{data.displayDate}</span>
-            <Badge variant="outline" className="text-[10px] border-[#FF6B00]/40 text-[#FFA149]">
+        <div className="bg-white/95 dark:bg-[#090D18]/95 border border-slate-200 dark:border-white/20 p-3 rounded-2xl shadow-xl backdrop-blur-md text-xs space-y-2">
+          <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-1.5">
+            <span className="font-bold text-slate-900 dark:text-white font-mono">{data.displayDate}</span>
+            <Badge variant="outline" className="text-[10px] border-[#FF6B00]/40 text-[#D45500] dark:text-[#FFA149]">
               {data.total} {data.total === 1 ? 'tap' : 'taps'}
             </Badge>
           </div>
           <div className="space-y-1 font-mono text-[11px]">
-            <div className="flex items-center justify-between gap-3 text-emerald-400">
+            <div className="flex items-center justify-between gap-3 text-emerald-600 dark:text-emerald-400">
               <span className="flex items-center gap-1">
                 <Smartphone className="w-3 h-3" />
                 <span>Mobile NFC:</span>
               </span>
               <span className="font-bold">{data.mobile}</span>
             </div>
-            <div className="flex items-center justify-between gap-3 text-cyan-400">
+            <div className="flex items-center justify-between gap-3 text-cyan-600 dark:text-cyan-400">
               <span className="flex items-center gap-1">
                 <Monitor className="w-3 h-3" />
                 <span>Desktop QR:</span>
@@ -224,20 +224,20 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
   };
 
   return (
-    <Card glow className="p-5 sm:p-7 space-y-6 bg-[#090D18]/90 border border-white/10 rounded-3xl">
+    <Card glow className="p-5 sm:p-7 space-y-6 bg-white/95 dark:bg-[#090D18]/90 border border-slate-200 dark:border-white/10 rounded-3xl">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="w-9 h-9 rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/30 flex items-center justify-center text-[#FF8A33]">
+            <div className="w-9 h-9 rounded-xl bg-[#FF6B00]/10 dark:bg-[#FF6B00]/15 border border-[#FF6B00]/30 flex items-center justify-center text-[#FF6B00] dark:text-[#FF8A33]">
               <BarChart3 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit',sans-serif]">
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 30-Day NFC Scan Frequency
               </h2>
-              <p className="text-xs text-slate-400">
-                Live antenna tap & QR telemetry from Supabase <span className="text-[#FF8A33] font-mono">analytics</span> table.
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Live antenna tap &amp; QR telemetry from Supabase <span className="text-[#D45500] dark:text-[#FF8A33] font-mono">analytics</span> table.
               </p>
             </div>
           </div>
@@ -254,11 +254,11 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
                 setSelectedProfileScope(val);
                 if (onProfileSelect && val !== 'all') onProfileSelect(val);
               }}
-              className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 text-white text-xs font-medium cursor-pointer focus:border-[#FF6B00] focus:outline-hidden"
+              className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#111726] hover:bg-slate-50 dark:hover:bg-[#182035] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs font-medium cursor-pointer focus:border-[#FF6B00] focus:outline-hidden shadow-xs"
             >
-              <option value="all" className="bg-[#090D18] text-white">All User Profiles ({profiles.length})</option>
+              <option value="all" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">All User Profiles ({profiles.length})</option>
               {profiles.map(p => (
-                <option key={p.id} value={p.id} className="bg-[#090D18] text-white">
+                <option key={p.id} value={p.id} className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">
                   {p.full_name} (/{p.slug})
                 </option>
               ))}
@@ -266,14 +266,14 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
           </div>
 
           {/* Chart Type Toggle */}
-          <div className="flex items-center p-1 rounded-xl bg-white/[0.04] border border-white/10 text-xs">
+          <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-xs">
             <button
               type="button"
               onClick={() => setChartType('area')}
               className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                 chartType === 'area'
                   ? 'bg-[#FF6B00] text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Area Wave
@@ -284,7 +284,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
               className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                 chartType === 'bar'
                   ? 'bg-[#FF6B00] text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Daily Bar
@@ -296,7 +296,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
             type="button"
             onClick={loadAnalytics}
             disabled={isRefreshing}
-            className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+            className="p-2 rounded-xl bg-slate-100 dark:bg-white/[0.04] hover:bg-slate-200 dark:hover:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer disabled:opacity-50"
             title="Refresh 30-Day Telemetry"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#FF6B00]' : ''}`} />
@@ -306,57 +306,57 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
 
       {/* KPI Stat Ribbons */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 relative overflow-hidden">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 relative overflow-hidden">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
             <span>30-Day Scans</span>
             <TrendingUp className="w-3.5 h-3.5 text-[#FF6B00]" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-white font-mono">
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
             {metrics.totalScans}
           </div>
-          <div className="text-[10px] text-slate-400 font-mono mt-1 flex items-center gap-1">
-            <span className="text-emerald-400 font-semibold">{metrics.dailyAverage}</span>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-1 flex items-center gap-1">
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{metrics.dailyAverage}</span>
             <span>daily avg volume</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
             <span>Mobile NFC Tap</span>
-            <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+            <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">
+          <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
             {metrics.mobileRatio}%
           </div>
-          <div className="text-[10px] text-slate-400 font-mono mt-1">
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-1">
             {metrics.mobileTaps} smartphone antenna taps
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
             <span>Peak Activity</span>
-            <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <Zap className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-amber-300 font-mono">
-            {metrics.peakDayTotal} <span className="text-xs font-normal text-slate-400">taps</span>
+          <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-300 font-mono">
+            {metrics.peakDayTotal} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">taps</span>
           </div>
-          <div className="text-[10px] text-slate-400 font-mono mt-1">
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-1">
             Recorded on {metrics.peakDayDate}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Scope & Source</span>
-            <Database className="w-3.5 h-3.5 text-cyan-400" />
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
+            <span>Scope &amp; Source</span>
+            <Database className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
           </div>
-          <div className="text-sm font-bold text-white truncate font-mono mt-1">
+          <div className="text-sm font-bold text-slate-900 dark:text-white truncate font-mono mt-1">
             {currentProfileName}
           </div>
           <div className="text-[10px] font-mono mt-1 flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${isSupabaseConfigured ? 'bg-emerald-400' : 'bg-amber-400'} animate-pulse`} />
-            <span className="text-slate-400">
+            <span className={`w-1.5 h-1.5 rounded-full ${isSupabaseConfigured ? 'bg-emerald-500' : 'bg-amber-500'} animate-pulse`} />
+            <span className="text-slate-500 dark:text-slate-400">
               {isSupabaseConfigured ? 'Supabase Table Live' : 'Supabase Schema Parity'}
             </span>
           </div>
@@ -369,7 +369,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
           {isLoading ? (
             <div className="w-full h-full flex flex-col items-center justify-center space-y-3">
               <RefreshCw className="w-8 h-8 text-[#FF6B00] animate-spin" />
-              <p className="text-xs font-mono text-slate-400">Querying Supabase 30-day analytics...</p>
+              <p className="text-xs font-mono text-slate-500 dark:text-slate-400">Querying Supabase 30-day analytics...</p>
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -385,7 +385,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
                       <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.05)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" vertical={false} />
                   <XAxis 
                     dataKey="displayDate" 
                     stroke="#64748b" 
@@ -424,7 +424,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
                 </AreaChart>
               ) : (
                 <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.05)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" vertical={false} />
                   <XAxis 
                     dataKey="displayDate" 
                     stroke="#64748b" 
@@ -442,7 +442,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
                   <Tooltip content={<CustomTooltip />} />
                   <Legend 
                     wrapperStyle={{ fontSize: 11, paddingTop: 10 }} 
-                    formatter={(val) => <span className="text-slate-300 font-mono text-xs">{val}</span>} 
+                    formatter={(val) => <span className="text-slate-700 dark:text-slate-300 font-mono text-xs">{val}</span>} 
                   />
                   <Bar dataKey="mobile" name="Mobile NFC Tap" fill="#10B981" radius={[4, 4, 0, 0]} stackId="a" />
                   <Bar dataKey="desktop" name="Desktop QR Scan" fill="#06B6D4" radius={[4, 4, 0, 0]} stackId="a" />
@@ -454,23 +454,23 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({
       </div>
 
       {/* Legend & Telemetry Insights Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/10 text-xs font-mono text-slate-400">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-white/10 text-xs font-mono text-slate-600 dark:text-slate-400">
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: activeColor }} />
             <span>Total Scan Volume</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             <span>Mobile NFC Tap</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
+            <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
             <span>Desktop QR Scan</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 text-[11px] text-slate-400">
+        <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
           <Calendar className="w-3.5 h-3.5 text-slate-400" />
           <span>Last 30 Calendar Days Tracking</span>
         </div>

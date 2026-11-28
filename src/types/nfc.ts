@@ -1,8 +1,22 @@
 export type NfcProductType = 'business_card' | 'google_review' | 'social_share' | 'smart_ring';
 
+export type HostingStatus = 'unactivated' | 'active' | 'expiring_soon' | 'expired';
+
 export interface NfcSocialLink {
   id: string;
-  platform: 'whatsapp' | 'facebook' | 'instagram' | 'linkedin' | 'youtube' | 'tiktok' | 'twitter' | 'github' | 'bkash' | 'nagad' | 'website' | 'custom';
+  platform:
+    | 'whatsapp'
+    | 'facebook'
+    | 'instagram'
+    | 'linkedin'
+    | 'youtube'
+    | 'tiktok'
+    | 'twitter'
+    | 'github'
+    | 'bkash'
+    | 'nagad'
+    | 'website'
+    | 'custom';
   title: string;
   url: string;
   display_order: number;
@@ -30,6 +44,10 @@ export interface NfcProfile {
   card_uid?: string;
   total_scans: number;
   is_unactivated?: boolean;
+  is_suspended?: boolean;
+  suspended_reason?: string;
+  is_hosting_expired?: boolean;
+  hosting_expires_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -42,7 +60,12 @@ export interface NfcCard {
   assigned_profile_id?: string;
   assigned_user_id?: string;
   status: 'unactivated' | 'active' | 'suspended';
+  activated_at?: string;
+  hosting_expires_at?: string;
+  suspended_reason?: string;
+  batch_label?: string;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface NfcUser {
@@ -50,6 +73,7 @@ export interface NfcUser {
   email: string;
   full_name: string;
   role: 'user' | 'admin';
+  phone?: string;
   created_at: string;
 }
 
@@ -59,4 +83,12 @@ export interface ScanAnalyticsEntry {
   scanned_at: string;
   device_type: 'mobile' | 'desktop';
   referrer: string;
+}
+
+export interface CardHostingInfo {
+  status: HostingStatus;
+  daysRemaining: number | null;
+  activatedAtLabel: string;
+  expiresAtLabel: string;
+  percentRemaining: number;
 }

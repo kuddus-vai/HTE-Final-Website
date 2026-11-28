@@ -67,10 +67,10 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
           <Globe className="w-3.5 h-3.5 text-[#FF8A33]" />
           <span>Websites for DTC & E-commerce Brands</span>
         </Badge>
-        <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white font-['Outfit',sans-serif] leading-tight">
+        <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 dark:text-white font-['Outfit',sans-serif] leading-tight">
           Websites engineered<br />to <span className="text-[#FF6B00]">sell.</span>
         </h1>
-        <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
+        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
           High-converting landing pages and business websites for brands that need
           more than pretty — pages built to turn traffic into revenue.
         </p>
@@ -88,12 +88,12 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
             size="lg"
             variant="outline"
             onClick={() => onNavigate('portfolio')}
-            className="border-white/10"
+            className="border-slate-300 dark:border-white/10"
           >
             <span>See recent work</span>
           </Button>
         </div>
-        <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-400">
+        <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
           <div className="flex">
             {[...Array(5)].map((_, i) => (
               <Star key={i} className="w-4 h-4 fill-[#FF6B00] text-[#FF6B00]" />
@@ -106,10 +106,10 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
       {/* Pricing Cards */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="text-center space-y-3 mb-12">
-          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
             Simple, public pricing
           </h2>
-          <p className="text-slate-400 max-w-xl mx-auto text-sm sm:text-base">
+          <p className="text-slate-600 dark:text-slate-400 max-w-xl mx-auto text-sm sm:text-base">
             No discovery-call pricing games. 50% deposit to start, 50% on launch.
           </p>
         </div>
@@ -120,7 +120,7 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
               key={p.name}
               glow
               className={`flex flex-col justify-between ${
-                p.featured ? 'border-[#FF6B00]/70 bg-gradient-to-b from-[#FF6B00]/10 via-[#0C101C] to-[#0C101C]' : ''
+                p.featured ? 'border-[#FF6B00]/70 bg-gradient-to-b from-orange-50/80 via-white to-white dark:from-[#FF6B00]/10 dark:via-[#0C101C] dark:to-[#0C101C]' : ''
               }`}
             >
               <CardHeader>
@@ -133,22 +133,22 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
                   )}
                 </div>
                 <div className="flex items-baseline gap-2 pt-2">
-                  <span className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+                  <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                     {p.price}
                   </span>
-                  <span className="text-slate-400 text-xs font-mono">{p.unit}</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-xs font-mono">{p.unit}</span>
                 </div>
                 <CardDescription className="pt-2 text-sm">{p.blurb}</CardDescription>
               </CardHeader>
 
               <CardContent className="space-y-3">
-                <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider pt-2 border-t border-white/5">
+                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 uppercase tracking-wider pt-2 border-t border-slate-100 dark:border-white/5">
                   Deliverables
                 </div>
                 <ul className="space-y-2.5">
                   {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5 text-xs text-slate-300">
-                      <Check className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+                    <li key={f} className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
                       <span>{f}</span>
                     </li>
                   ))}
@@ -173,22 +173,22 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
       {/* Process / Steps */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
         <div className="text-center space-y-3 mb-10">
-          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
             How we build
           </h2>
-          <p className="text-slate-400 text-sm">Four focused milestones from agreement to deployment.</p>
+          <p className="text-slate-600 dark:text-slate-400 text-sm">Four focused milestones from agreement to deployment.</p>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {STEPS.map((s, idx) => (
             <Card key={s.title} glow className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <div className="w-10 h-10 rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/30 flex items-center justify-center">
-                  <s.icon className="w-5 h-5 text-[#FF8A33]" />
+                <div className="w-10 h-10 rounded-xl bg-[#FF6B00]/10 dark:bg-[#FF6B00]/15 border border-[#FF6B00]/25 dark:border-[#FF6B00]/30 flex items-center justify-center">
+                  <s.icon className="w-5 h-5 text-[#FF6B00] dark:text-[#FF8A33]" />
                 </div>
-                <span className="text-xs font-mono font-bold text-slate-500">0{idx + 1}</span>
+                <span className="text-xs font-mono font-bold text-slate-400 dark:text-slate-500">0{idx + 1}</span>
               </div>
-              <h3 className="font-bold text-lg text-white font-['Outfit',sans-serif]">{s.title}</h3>
-              <p className="text-xs text-slate-400 mt-2 leading-relaxed">{s.text}</p>
+              <h3 className="font-bold text-lg text-slate-900 dark:text-white font-['Outfit',sans-serif]">{s.title}</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">{s.text}</p>
             </Card>
           ))}
         </div>
@@ -196,7 +196,7 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
 
       {/* FAQs with shadcn Accordion */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto">
-        <h2 className="text-3xl sm:text-4xl font-black text-center text-white font-['Outfit',sans-serif] mb-8">
+        <h2 className="text-3xl sm:text-4xl font-black text-center text-slate-900 dark:text-white font-['Outfit',sans-serif] mb-8">
           Web Development FAQ
         </h2>
         <Accordion type="single" collapsible className="w-full">
@@ -211,11 +211,11 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
 
       {/* CTA */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto text-center">
-        <div className="rounded-3xl border border-[#FF6B00]/30 bg-gradient-to-b from-[#FF6B00]/15 to-transparent p-10 shadow-2xl">
-          <h2 className="text-3xl font-black text-white font-['Outfit',sans-serif]">
+        <div className="rounded-3xl border border-[#FF6B00]/30 bg-gradient-to-b from-orange-50/80 via-white to-slate-50 dark:from-[#FF6B00]/15 dark:to-transparent p-10 shadow-sm dark:shadow-2xl">
+          <h2 className="text-3xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
             Ready to upgrade your conversion rate?
           </h2>
-          <p className="text-slate-300 mt-3 text-sm max-w-lg mx-auto">
+          <p className="text-slate-600 dark:text-slate-300 mt-3 text-sm max-w-lg mx-auto">
             Book a free architecture review and receive a fixed-price proposal in 24 hours.
           </p>
           <div className="mt-6 flex justify-center">
@@ -223,7 +223,7 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({ onNavigate }) => {
               size="lg"
               variant="default"
               onClick={() => onNavigate('contact')}
-              className="font-bold shadow-lg shadow-[#FF6B00]/30"
+              className="font-bold shadow-lg shadow-[#FF6B00]/25"
             >
               <MessageCircle className="w-4 h-4 mr-1" />
               <span>Start your project</span>

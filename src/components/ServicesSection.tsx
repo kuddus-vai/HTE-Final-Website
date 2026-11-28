@@ -147,14 +147,14 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onOpenDemoModa
             <Sparkles className="w-3.5 h-3.5 text-[#FF8A33]" />
             <span>{language === 'bn' ? 'ইঞ্জিনিয়ারিং স্পেশালাইজেশন' : 'CORE CAPABILITIES'}</span>
           </Badge>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight">
             {language === 'bn' ? (
-              <>ব্যবসা বড় করার <span className="text-[#FF7A00]">পূর্ণাঙ্গ সিস্টেম আর্কিটেকচার</span></>
+              <>ব্যবসা বড় করার <span className="text-[#FF6B00] dark:text-[#FF7A00]">পূর্ণাঙ্গ সিস্টেম আর্কিটেকচার</span></>
             ) : (
-              <>Modern Engineering & <span className="text-[#FF7A00]">Autonomous Systems</span></>
+              <>Modern Engineering & <span className="text-[#FF6B00] dark:text-[#FF7A00]">Autonomous Systems</span></>
             )}
           </h2>
-          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base leading-relaxed">
             {language === 'bn'
               ? 'আমরা আলাদা কোনো জোড়াতালি দেওয়া প্লাগইন দিই না — তৈরি করি আধুনিক ওয়েব প্ল্যাটফর্ম ও স্বয়ংক্রিয় এআই নার্ভাস সিস্টেম।'
               : 'We do not build generic template sites or install fragile plugins. We architect sub-second web platforms and 24/7 autonomous revenue engines.'}
@@ -169,7 +169,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onOpenDemoModa
                 className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   selectedCategory === cat.id
                     ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
-                    : 'bg-white/[0.04] text-slate-400 hover:text-white hover:bg-white/[0.08] border border-white/5'
+                    : 'bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/[0.08] border border-slate-200 dark:border-white/5'
                 }`}
               >
                 {cat.label}
@@ -199,17 +199,17 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onOpenDemoModa
               >
                 <CardHeader>
                   <div className="flex items-center justify-between gap-3 mb-2">
-                    <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 flex items-center justify-center group-hover:scale-105 transition-transform">
                       {iconMap[service.iconName] || <Cpu className="w-5 h-5 text-[#FF8A33]" />}
                     </div>
                     <Badge variant="secondary" className="font-mono text-[10px]">
                       {localized.metrics}
                     </Badge>
                   </div>
-                  <CardTitle className="text-lg sm:text-xl group-hover:text-[#FFA149] transition-colors">
+                  <CardTitle className="text-lg sm:text-xl group-hover:text-[#FF6B00] dark:group-hover:text-[#FFA149] transition-colors">
                     {localized.title}
                   </CardTitle>
-                  <div className="text-xs font-mono text-[#FF8A33] font-medium pt-1">
+                  <div className="text-xs font-mono text-[#D45500] dark:text-[#FF8A33] font-medium pt-1">
                     {localized.tagline}
                   </div>
                   <CardDescription className="pt-2 text-xs sm:text-sm">
@@ -218,13 +218,13 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onOpenDemoModa
                 </CardHeader>
 
                 <CardContent className="space-y-2.5">
-                  <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider pt-2 border-t border-white/5">
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 uppercase tracking-wider pt-2 border-t border-slate-100 dark:border-white/5">
                     {language === 'bn' ? 'সিস্টেম ফিচারসমূহ' : 'Deliverables & Capabilities'}
                   </div>
                   <ul className="space-y-2">
                     {localized.features.map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-300">
-                        <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <span>{feat}</span>
                       </li>
                     ))}

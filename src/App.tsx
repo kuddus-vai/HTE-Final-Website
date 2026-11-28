@@ -23,6 +23,7 @@ import { AutomationPage } from './pages/AutomationPage';
 import { OffersPage } from './pages/OffersPage';
 import { NfcProductPage } from './pages/NfcProductPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { SetupPage } from './pages/SetupPage';
 import { PublicNfcProfileView } from './components/PublicNfcProfileView';
@@ -42,6 +43,7 @@ const VALID_PAGES: PageId[] = [
   'offers',
   'nfc',
   'dashboard',
+  'admin',
   'login',
   'setup'
 ];
@@ -60,8 +62,9 @@ const PAGE_TITLES: Record<PageId, string> = {
   automation: 'n8n Workflow Automation & AI Agents | High-Tech Enterprise',
   offers: 'All Offers & Public Prices — Websites, AI UGC Ads & Automation | High-Tech Enterprise',
   nfc: 'NFC Smart Business Platform • Digital Business Cards, Google Review Stands & Smart Rings | High-Tech Enterprise',
-  dashboard: 'Merchant NFC Profile & Hardware Management Portal | High-Tech Enterprise',
-  login: 'Merchant Authentication & NFC Card Activation | High-Tech Enterprise',
+  dashboard: 'Client NFC Profile & Card Portal | High-Tech Enterprise',
+  admin: 'NFC Admin Operations Console — Inventory, Users & Dynamic QR | High-Tech Enterprise',
+  login: 'NFC Portal Authentication & Card Claim | High-Tech Enterprise',
   setup: 'Universal NFC Setup & Permanent 1-Click Card Binding | High-Tech Enterprise',
 };
 
@@ -79,8 +82,9 @@ const PAGE_DESCRIPTIONS: Record<PageId, string> = {
   automation: 'n8n workflow automation, AI agent deployment, and CRM sync for agencies and service businesses. Free automation audit.',
   offers: 'Every High-Tech Enterprise offer on one page: websites from $700, landing pages from $300, AI UGC video ads from $20, Fiverr packages, and automation with a free audit.',
   nfc: 'Explore 4 core NFC Smart form factors: NFC Business Cards, Google Review Counter Stands, Social Share Cards, and Smart Rings. 1-tap contact sharing with zero apps required.',
-  dashboard: 'Manage your NFC profiles, edit phonebook vCards, redirect Google Reviews, customize social links, and inspect real-time tap analytics.',
-  login: 'Access your High-Tech Enterprise merchant account or activate a blank NFC card with unique hardware UID and PIN.',
+  dashboard: 'Manage your NFC profiles, edit phonebook vCards, check 3-year free cloud hosting, download unique Dynamic QRs, and inspect real-time tap analytics.',
+  admin: 'High-Tech Enterprise NFC Admin Operations Console: mint hardware batches, print Dynamic QR sheets, onboard client accounts, suspend lost cards, and track 3-year hosting.',
+  login: 'Sign in to your High-Tech Enterprise NFC Admin Console or Client Portal, or register to claim your blank NFC card.',
   setup: 'Scan your physical box QR code to register your account, build your digital profile, and 1-click permanently bind your blank NFC smart card.',
 };
 
@@ -120,8 +124,53 @@ export default function App() {
   const [activeNfcSlug, setActiveNfcSlug] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<NfcUser | null>(() => nfcService.getCurrentUser());
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
+
+  // Hydrate Supabase Auth session on mount & keep user reactive across tabs/events
+  useEffect(() => {
+    let mounted = true;
+    nfcService.syncSessionFromSupabase().then((u) => {
+      if (mounted) setCurrentUser(u);
+    });
+    const syncUser = () => {
+      setCurrentUser(nfcService.getCurrentUser());
+    };
+    window.addEventListener('htc_nfc_update', syncUser);
+    window.addEventListener('storage', syncUser);
+    return () => {
+      mounted = false;
+      window.removeEventListener('htc_nfc_update', syncUser);
+      window.removeEventListener('storage', syncUser);
+    };
+  }, []);
   const [activeLiveDemo, setActiveLiveDemo] = useState<LiveDemoItem | null>(null);
   const [isEmailCollectorOpen, setIsEmailCollectorOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('hte_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // ignore
+    }
+    return 'light';
+  });
+
+  // Sync theme to root HTML element
+  useEffect(() => {
+    try {
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      localStorage.setItem('hte_theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   // Trigger popup email collector exactly 45 seconds after visitor lands
   useEffect(() => {
@@ -235,13 +284,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLoginSuccess = (user: NfcUser) => {
+  const handleLoginSuccess = (user: NfcUser, claimCardUid?: string) => {
     setCurrentUser(user);
-    handleNavigate('dashboard');
+    if (claimCardUid) {
+      setActiveNfcSlug(null);
+      setCurrentPage('setup');
+      syncMetaTags('setup');
+      window.history.pushState({ page: 'setup' }, '', `/setup?claim=${encodeURIComponent(claimCardUid)}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    handleNavigate(user.role === 'admin' ? 'admin' : 'dashboard');
   };
 
-  const handleLogout = () => {
-    nfcService.logout();
+  const handleLogout = async () => {
+    await nfcService.logout();
     setCurrentUser(null);
     handleNavigate('home');
   };
@@ -264,17 +321,20 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-100 selection:bg-[#FF6B00] selection:text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-100 selection:bg-[#FF6B00] selection:text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       
-      {/* Universal Sticky Header Navigation with Clean Path Navigation */}
+      {/* Universal Sticky Header Navigation with Clean Path Navigation & Bright Mode Toggle */}
       <Navbar 
         currentPage={currentPage} 
         onNavigate={handleNavigate} 
         onOpenDemoModal={openDemoModal} 
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        currentUser={currentUser}
       />
 
       {/* Multipage Dynamic View Router */}
-      <main className="flex-1 pt-24 sm:pt-28">
+      <main className="flex-1 pt-24 sm:pt-28 print:pt-0">
         {currentPage === 'home' && (
           <HomePage
             onOpenDemoModal={openDemoModal}
@@ -298,6 +358,15 @@ export default function App() {
           />
         )}
 
+        {currentPage === 'admin' && (
+          <AdminPage
+            currentUser={currentUser}
+            onNavigate={handleNavigate}
+            onLogout={handleLogout}
+            onAdminInitialized={(u) => setCurrentUser(u)}
+          />
+        )}
+
         {currentPage === 'login' && (
           <AuthPage
             onNavigate={handleNavigate}
@@ -308,7 +377,7 @@ export default function App() {
         {currentPage === 'setup' && (
           <SetupPage
             onNavigate={handleNavigate}
-            onLoginSuccess={handleLoginSuccess}
+            onLoginSuccess={(u) => setCurrentUser(u)}
           />
         )}
 
@@ -391,10 +460,12 @@ export default function App() {
       </main>
 
       {/* Universal Footer */}
-      <Footer 
-        onOpenDemoModal={openDemoModal} 
-        onNavigate={handleNavigate} 
-      />
+      <div className="print-hidden">
+        <Footer 
+          onOpenDemoModal={openDemoModal} 
+          onNavigate={handleNavigate} 
+        />
+      </div>
 
       {/* Interactive Device Viewport & Live Demo Modal */}
       {activeLiveDemo && (
@@ -421,7 +492,9 @@ export default function App() {
       />
 
       {/* Automated Rule-Based Chatbot & WhatsApp Support Widget */}
-      <FloatingWhatsApp onOpenDemoModal={openDemoModal} />
+      <div className="print-hidden">
+        <FloatingWhatsApp onOpenDemoModal={openDemoModal} />
+      </div>
 
     </div>
   );

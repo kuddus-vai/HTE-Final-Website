@@ -79,6 +79,7 @@ export type PageId =
   | 'offers'
   | 'nfc'
   | 'dashboard'
+  | 'admin'
   | 'login'
   | 'setup';
 

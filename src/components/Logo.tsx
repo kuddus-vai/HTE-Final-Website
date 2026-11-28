@@ -66,10 +66,10 @@ export const Logo: React.FC<LogoProps> = ({ size = 'md', showTagline = false, cl
 
       {/* Brand Typographic Wordmark */}
       <div className="flex flex-col">
-        <div className="flex items-center tracking-[0.14em] font-extrabold text-white leading-none">
+        <div className="flex items-center tracking-[0.14em] font-extrabold text-slate-900 dark:text-white leading-none">
           <span className={`${iconDimensions.fontMain} font-['Outfit',sans-serif]`}>HIGH</span>
           <span className="mx-1 text-[#FF6B00] font-light">|</span>
-          <span className={`${iconDimensions.fontMain} text-white font-['Outfit',sans-serif]`}>TECH</span>
+          <span className={`${iconDimensions.fontMain} font-['Outfit',sans-serif]`}>TECH</span>
         </div>
         <div className="flex items-center gap-1.5 mt-0.5">
           <span className={`${iconDimensions.fontSub} tracking-[0.28em] font-semibold text-[#FF7A00] uppercase font-['Outfit',sans-serif]`}>

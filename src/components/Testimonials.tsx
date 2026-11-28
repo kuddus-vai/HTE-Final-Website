@@ -56,35 +56,35 @@ export const Testimonials: React.FC = () => {
   const items = language === 'bn' ? bnTestimonials : TESTIMONIALS_DATA;
 
   return (
-    <section id="testimonials" className="py-24 bg-[#080B12] relative overflow-hidden">
+    <section id="testimonials" className="py-24 bg-slate-100/70 dark:bg-[#080B12] relative overflow-hidden transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Header with 100% recommend badge */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-950/40 border border-amber-500/30 text-xs font-semibold text-amber-400 mb-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-500/30 text-xs font-semibold text-amber-800 dark:text-amber-400 mb-4 shadow-xs">
             <ThumbsUp className="w-3.5 h-3.5" />
             <span>{language === 'bn' ? 'অফিসিয়াল ফেসবুক ভেরিফায়েড রেটিং' : 'Official Facebook Verified Rating'}</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white font-['Outfit',sans-serif]">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
             {language === 'bn' ? (
-              <><span className="text-[#FF7A00]">১০০% উদ্যোক্তাদের</span> দ্বারা প্রশংসিত ও সুপারিশকৃত</>
+              <><span className="text-[#FF6B00] dark:text-[#FF7A00]">১০০% উদ্যোক্তাদের</span> দ্বারা প্রশংসিত ও সুপারিশকৃত</>
             ) : (
-              <><span className="text-[#FF7A00]">100% Recommend</span> by Business Leaders</>
+              <><span className="text-[#FF6B00] dark:text-[#FF7A00]">100% Recommend</span> by Business Leaders</>
             )}
           </h2>
           
-          <div className="flex items-center justify-center gap-3 mt-4 text-sm text-slate-300">
-            <div className="flex text-amber-400">
+          <div className="flex items-center justify-center gap-3 mt-4 text-sm text-slate-600 dark:text-slate-300">
+            <div className="flex text-amber-500 dark:text-amber-400">
               {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-5 h-5 fill-amber-400 text-amber-400" />
+                <Star key={i} className="w-5 h-5 fill-amber-400 text-amber-500 dark:text-amber-400" />
               ))}
             </div>
-            <span className="font-bold text-white">{language === 'bn' ? '৫.০ / ৫.০' : '5.0 / 5.0'}</span>
-            <span className="text-slate-500">•</span>
+            <span className="font-bold text-slate-900 dark:text-white">{language === 'bn' ? '৫.০ / ৫.০' : '5.0 / 5.0'}</span>
+            <span className="text-slate-400 dark:text-slate-500">•</span>
             <span>{language === 'bn' ? '১২+ ভেরিফায়েড ক্লায়েন্ট রিভিউ' : '12+ Verified Client Reviews'}</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-slate-400">{language === 'bn' ? '৩,৪০০+ উদ্যোক্তা কমিউনিটি' : '3.4K+ Community'}</span>
+            <span className="text-slate-400 dark:text-slate-500">•</span>
+            <span className="text-slate-500 dark:text-slate-400">{language === 'bn' ? '৩,৪০০+ উদ্যোক্তা কমিউনিটি' : '3.4K+ Community'}</span>
           </div>
         </div>
 
@@ -93,47 +93,47 @@ export const Testimonials: React.FC = () => {
           {items.map((t) => (
             <div
               key={t.id}
-              className="p-8 rounded-3xl bg-[#0E131F] border border-white/10 hover:border-[#FF6B00]/40 transition-all duration-300 flex flex-col justify-between shadow-lg"
+              className="p-8 rounded-3xl bg-white dark:bg-[#0E131F] border border-slate-200 dark:border-white/10 hover:border-[#FF6B00]/40 transition-all duration-300 flex flex-col justify-between shadow-sm hover:shadow-md"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex text-amber-400">
+                  <div className="flex text-amber-500 dark:text-amber-400">
                     {[...Array(t.rating)].map((_, idx) => (
-                      <Star key={idx} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                      <Star key={idx} className="w-4 h-4 fill-amber-400 text-amber-500 dark:text-amber-400" />
                     ))}
                   </div>
-                  <span className="text-[11px] font-mono text-[#FF8A33] bg-[#FF6B00]/10 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-mono font-medium text-[#D45500] dark:text-[#FF8A33] bg-orange-50 dark:bg-[#FF6B00]/10 border border-orange-200 dark:border-transparent px-2.5 py-0.5 rounded-full">
                     {t.businessType}
                   </span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed italic mb-6">
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed italic mb-6">
                   "{t.reviewText}"
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-white/10">
+              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-white/10">
                 <div className="flex items-center gap-3">
                   <img
                     src={t.avatar}
                     alt={t.clientName}
-                    className="w-10 h-10 rounded-full object-cover border border-white/15"
+                    className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-white/15"
                     referrerPolicy="no-referrer"
                   />
                   <div>
-                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                       <span>{t.clientName}</span>
                       {t.verified && (
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       {t.role}, {t.company}
                     </div>
                   </div>
                 </div>
 
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/50 border border-emerald-500/30 px-2 py-0.5 rounded">
+                <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded">
                   {language === 'bn' ? 'ভেরিফায়েড ক্লায়েন্ট' : 'Verified Client'}
                 </span>
               </div>
@@ -148,10 +148,10 @@ export const Testimonials: React.FC = () => {
             href={COMPANY_INFO.facebookUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2.5 rounded-full transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 px-4 py-2.5 rounded-full shadow-xs transition-colors"
           >
             <span>{language === 'bn' ? 'ফেসবুকে আমাদের সকল রিভিউ দেখুন (@HighTechEnterprise48)' : 'View all reviews on Facebook (@HighTechEnterprise48)'}</span>
-            <MessageCircle className="w-3.5 h-3.5 text-blue-400" />
+            <MessageCircle className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
           </a>
         </div>
 

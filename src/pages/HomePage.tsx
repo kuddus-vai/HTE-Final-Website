@@ -119,10 +119,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       industry: language === 'bn' ? 'অনলাইন গ্রোসারি ও প্যান্ট্রি সুপারস্টোর' : 'ShopFlow™ Online Grocery & Pantry Superstore',
       description: language === 'bn'
         ? '৩০ মিনিটের এক্সপ্রেস ডেলিভারি, মেটা হোয়াটসঅ্যাপ ১-ট্যাপ কার্ট ও অটোমেটেড অর্ডার কনফার্মেশন সহ পূর্ণাঙ্গ ই-কমার্স।'
-        : 'Full-stack headless grocery platform with 30-minute instant dispatch dispatch, WhatsApp 1-tap cart checkout, and dynamic courier webhook sync.',
+        : 'Full-stack headless grocery platform with 30-minute instant dispatch, WhatsApp 1-tap cart checkout, and dynamic courier webhook sync.',
       metric1Label: language === 'bn' ? 'অর্ডার প্রসেসিং' : 'Order Processing',
       metric1Value: language === 'bn' ? '৩০ মিনিট দ্রুত ডেলিভারি' : '30-Min Fast Dispatch',
-      metric2Label: language === 'bn' ? 'কার্ট অটোমーション' : 'Cart Automation',
+      metric2Label: language === 'bn' ? 'কার্ট অটোমেশন' : 'Cart Automation',
       metric2Value: language === 'bn' ? '১-ট্যাপ হোয়াটসঅ্যাপ কার্ট' : '1-Tap WhatsApp Cart',
     },
     {
@@ -194,32 +194,32 @@ export const HomePage: React.FC<HomePageProps> = ({
   return (
     <div className="space-y-24 sm:space-y-32">
       
-      {/* 1. Procedural WebGL2 Cosmic Hero (Minimal, Web Dev 1st, Autonomous Scale) */}
-      <Hero 
+      {/* 1. Primary Hero Section (Full Smart Business & Digital Growth) */}
+      <Hero
         trustBadge={{
           text: t.hero.trustBadge,
-          icons: ["⚡", "★", "✦"]
         }}
         headline={{
           line1: t.hero.headlineLine1,
-          line2: t.hero.headlineLine2
+          line2: t.hero.headlineLine2,
         }}
         subtitle={t.hero.subtitle}
+        pillars={t.hero.pillars}
         buttons={{
           primary: {
             text: t.hero.primaryCta,
             onClick: () => {
               const el = document.getElementById('featured-work');
               if (el) el.scrollIntoView({ behavior: 'smooth' });
-            }
+            },
           },
           secondary: {
             text: t.hero.secondaryCta,
-            onClick: onOpenDemoModal
-          }
+            onClick: onOpenDemoModal,
+          },
         }}
-        onOpenDemoModal={onOpenDemoModal} 
-        onNavigate={onNavigate} 
+        onOpenDemoModal={onOpenDemoModal}
+        onNavigate={onNavigate}
       />
 
       {/* 2. Seamless Tech Ecosystem & API Integrations Marquee */}
@@ -230,46 +230,45 @@ export const HomePage: React.FC<HomePageProps> = ({
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 sm:mb-12">
           <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-mono">
-              <Globe className="w-3.5 h-3.5 text-[#FF7A00]" />
-              <span>{t.homeSections.featuredWork.badge}</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+            <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#C24E00] dark:text-[#FFA149]">
+              {t.homeSections.featuredWork.badge}
+            </p>
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight leading-[1.15] [text-wrap:balance]">
               {t.homeSections.featuredWork.titleLine1} <br className="hidden sm:inline" />
-              <span className="text-[#FF7A00]">{t.homeSections.featuredWork.titleLine2}</span>
+              <span className="text-[#FF6B00] dark:text-[#FF7A00]">{t.homeSections.featuredWork.titleLine2}</span>
             </h2>
-            <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
+            <p className="text-slate-600 dark:text-zinc-400 text-sm sm:text-base leading-relaxed">
               {t.homeSections.featuredWork.description}
             </p>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
             {/* Carousel Arrow Controls */}
-            <div className="flex items-center gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
+            <div className="flex items-center gap-2 bg-slate-100 dark:bg-black/40 p-1.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs">
               <button
                 onClick={handleScrollPrev}
                 disabled={!canScrollLeft}
                 aria-label="Previous Project"
-                className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent text-white flex items-center justify-center transition-all border border-white/5 hover:border-[#FF7A00]/40 disabled:cursor-not-allowed"
+                className="w-10 h-10 rounded-xl bg-white dark:bg-white/[0.04] hover:bg-slate-200 dark:hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent text-slate-800 dark:text-white flex items-center justify-center transition-all border border-slate-200 dark:border-white/5 hover:border-[#FF6B00]/40 disabled:cursor-not-allowed shadow-xs"
               >
-                <ChevronLeft className="w-5 h-5 text-[#FF7A00]" />
+                <ChevronLeft className="w-5 h-5 text-[#FF6B00] dark:text-[#FF7A00]" />
               </button>
               <button
                 onClick={handleScrollNext}
                 disabled={!canScrollRight}
                 aria-label="Next Project"
-                className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent text-white flex items-center justify-center transition-all border border-white/5 hover:border-[#FF7A00]/40 disabled:cursor-not-allowed"
+                className="w-10 h-10 rounded-xl bg-white dark:bg-white/[0.04] hover:bg-slate-200 dark:hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent text-slate-800 dark:text-white flex items-center justify-center transition-all border border-slate-200 dark:border-white/5 hover:border-[#FF6B00]/40 disabled:cursor-not-allowed shadow-xs"
               >
-                <ChevronRight className="w-5 h-5 text-[#FF7A00]" />
+                <ChevronRight className="w-5 h-5 text-[#FF6B00] dark:text-[#FF7A00]" />
               </button>
             </div>
 
             <button
               onClick={() => onNavigate('portfolio')}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white text-xs sm:text-sm font-semibold border border-white/10 hover:border-[#FF7A00]/40 transition-all group shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-800 dark:text-white text-xs sm:text-sm font-semibold border border-slate-200 dark:border-white/10 hover:border-[#FF6B00]/40 shadow-xs transition-all group shrink-0"
             >
               <span>{t.carousel.viewAll}</span>
-              <ArrowRight className="w-4 h-4 text-[#FF7A00] group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="w-4 h-4 text-[#FF6B00] dark:text-[#FF7A00] group-hover:translate-x-1 transition-transform" />
             </button>
           </div>
         </div>
@@ -287,50 +286,50 @@ export const HomePage: React.FC<HomePageProps> = ({
               return (
                 <div
                   key={project.item.id}
-                  className={`w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0 snap-start rounded-3xl bg-[#080C14] border border-white/10 ${project.accentBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-2xl group`}
+                  className={`w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0 snap-start rounded-3xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 ${project.accentBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-md group`}
                 >
                   <div className="p-6 sm:p-7 space-y-4 flex-1 flex flex-col justify-between">
                     <div className="space-y-3.5">
                       {/* Badge and Status */}
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className={`text-[11px] font-mono font-medium px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${project.badgeStyle}`}>
-                          <BadgeIcon className="w-3 h-3 text-[#FF7A00] fill-current" />
+                          <BadgeIcon className="w-3 h-3 text-[#FF6B00] dark:text-[#FF7A00] fill-current" />
                           <span>{project.badgeText}</span>
                         </span>
-                        <span className="text-[11px] font-mono text-zinc-300 bg-white/[0.04] px-2.5 py-1 rounded-full border border-white/10 flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span className="text-[11px] font-mono text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-white/[0.04] px-2.5 py-1 rounded-full border border-slate-200 dark:border-white/10 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse"></span>
                           <span>{language === 'bn' ? 'লাইভ' : 'Live'}</span>
                         </span>
                       </div>
 
                       {/* Title & Industry */}
                       <div>
-                        <h3 className="text-xl sm:text-2xl font-black text-white font-['Outfit',sans-serif] group-hover:text-[#FF7A00] transition-colors leading-tight">
+                        <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] group-hover:text-[#FF6B00] dark:group-hover:text-[#FF7A00] transition-colors leading-tight">
                           {project.title}
                         </h3>
-                        <p className="text-xs font-mono text-zinc-400 mt-1 line-clamp-1">
+                        <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1 line-clamp-1">
                           {project.industry}
                         </p>
                       </div>
 
                       {/* Description */}
-                      <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed line-clamp-3">
+                      <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-relaxed line-clamp-3">
                         {project.description}
                       </p>
                     </div>
 
                     {/* Metric Highlights */}
-                    <div className="grid grid-cols-2 gap-2.5 pt-3 font-mono text-xs border-t border-white/5">
-                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
-                        <div className="text-zinc-500 text-[9px] uppercase tracking-wider">{project.metric1Label}</div>
-                        <div className="text-white font-bold text-xs sm:text-sm mt-0.5 flex items-center gap-1">
-                          <Zap className="w-3 h-3 text-[#FF7A00]" />
+                    <div className="grid grid-cols-2 gap-2.5 pt-3 font-mono text-xs border-t border-slate-100 dark:border-white/5">
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-black/50 border border-slate-100 dark:border-white/5">
+                        <div className="text-slate-500 dark:text-zinc-500 text-[9px] uppercase tracking-wider">{project.metric1Label}</div>
+                        <div className="text-slate-900 dark:text-white font-bold text-xs sm:text-sm mt-0.5 flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-[#FF6B00] dark:text-[#FF7A00]" />
                           <span>{project.metric1Value}</span>
                         </div>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
-                        <div className="text-zinc-500 text-[9px] uppercase tracking-wider">{project.metric2Label}</div>
-                        <div className="text-white font-bold text-xs sm:text-sm mt-0.5 truncate">
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-black/50 border border-slate-100 dark:border-white/5">
+                        <div className="text-slate-500 dark:text-zinc-500 text-[9px] uppercase tracking-wider">{project.metric2Label}</div>
+                        <div className="text-slate-900 dark:text-white font-bold text-xs sm:text-sm mt-0.5 truncate">
                           {project.metric2Value}
                         </div>
                       </div>
@@ -338,14 +337,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </div>
 
                   {/* Visual Image Preview with Action Overlay */}
-                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-950 border-t border-white/10">
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-white/10">
                     <img
                       src={project.item.previewImageUrl}
                       alt={project.title}
-                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-90"
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-95 dark:opacity-90"
                       loading="lazy"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#080C14] via-transparent to-transparent"></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
                     
                     {/* Action Buttons Overlay */}
                     <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2">
@@ -389,8 +388,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-400 pl-2 border-l border-white/10">
-              <span className="text-white font-bold">{activeCardIndex + 1}</span>
+            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-zinc-400 pl-2 border-l border-slate-200 dark:border-white/10">
+              <span className="text-slate-900 dark:text-white font-bold">{activeCardIndex + 1}</span>
               <span>/</span>
               <span>{featuredProjects.length}</span>
             </div>
@@ -403,18 +402,17 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* 5. Core Information 3: Autonomous WhatsApp Conversational Engine (Priority 2) with Embedded Simulator */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="p-8 sm:p-12 lg:p-14 rounded-3xl bg-[#080C14] border border-white/10 shadow-2xl relative overflow-hidden">
+        <div className="p-8 sm:p-12 lg:p-14 rounded-3xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm relative overflow-hidden transition-colors">
           
           <div className="relative z-10 max-w-3xl space-y-4 mb-12 sm:mb-16">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-mono">
-              <MessageSquareCode className="w-3.5 h-3.5 text-[#FF7A00]" />
-              <span>{t.homeSections.automationPillars.badge}</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+            <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#C24E00] dark:text-[#FFA149]">
+              {t.homeSections.automationPillars.badge}
+            </p>
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight leading-[1.15] [text-wrap:balance]">
               {t.homeSections.automationPillars.titleLine1} <br />
-              <span className="text-[#FF7A00]">{t.homeSections.automationPillars.titleLine2}</span>
+              <span className="text-[#FF6B00] dark:text-[#FF7A00]">{t.homeSections.automationPillars.titleLine2}</span>
             </h2>
-            <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
+            <p className="text-slate-600 dark:text-zinc-400 text-sm sm:text-base leading-relaxed">
               {t.homeSections.automationPillars.description}
             </p>
           </div>
@@ -422,52 +420,52 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* 3 Focused Automation Pillars */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10 mb-14">
             {/* Automation Card 1 */}
-            <div className="p-6 rounded-2xl bg-black/40 border border-white/10 hover:border-white/20 transition-all duration-300 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white">
-                <Smartphone className="w-5 h-5" />
+            <div className="p-6 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 transition-all duration-300 space-y-3 shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white shadow-xs">
+                <Smartphone className="w-5 h-5 text-[#FF6B00] dark:text-white" />
               </div>
-              <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 {t.homeSections.automationPillars.card1Title}
               </h3>
-              <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
+              <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-relaxed">
                 {t.homeSections.automationPillars.card1Desc}
               </p>
-              <div className="pt-2 text-[11px] font-mono text-zinc-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#FF7A00]" />
+              <div className="pt-2 text-[11px] font-mono text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF7A00]" />
                 <span>{t.homeSections.automationPillars.card1Badge}</span>
               </div>
             </div>
 
             {/* Automation Card 2 */}
-            <div className="p-6 rounded-2xl bg-black/40 border border-white/10 hover:border-white/20 transition-all duration-300 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white">
-                <Cpu className="w-5 h-5" />
+            <div className="p-6 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 transition-all duration-300 space-y-3 shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white shadow-xs">
+                <Cpu className="w-5 h-5 text-cyan-600 dark:text-white" />
               </div>
-              <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 {t.homeSections.automationPillars.card2Title}
               </h3>
-              <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
+              <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-relaxed">
                 {t.homeSections.automationPillars.card2Desc}
               </p>
-              <div className="pt-2 text-[11px] font-mono text-zinc-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#FF7A00]" />
+              <div className="pt-2 text-[11px] font-mono text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF7A00]" />
                 <span>{t.homeSections.automationPillars.card2Badge}</span>
               </div>
             </div>
 
             {/* Automation Card 3 */}
-            <div className="p-6 rounded-2xl bg-black/40 border border-white/10 hover:border-white/20 transition-all duration-300 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white">
-                <Layers className="w-5 h-5" />
+            <div className="p-6 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 transition-all duration-300 space-y-3 shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white shadow-xs">
+                <Layers className="w-5 h-5 text-purple-600 dark:text-white" />
               </div>
-              <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 {t.homeSections.automationPillars.card3Title}
               </h3>
-              <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
+              <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-relaxed">
                 {t.homeSections.automationPillars.card3Desc}
               </p>
-              <div className="pt-2 text-[11px] font-mono text-zinc-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#FF7A00]" />
+              <div className="pt-2 text-[11px] font-mono text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF7A00]" />
                 <span>{t.homeSections.automationPillars.card3Badge}</span>
               </div>
             </div>
@@ -481,36 +479,35 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* 6. Core Information 4: Smart Cloud POS & Omnichannel Inventory Sync */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="p-8 sm:p-12 lg:p-14 rounded-3xl bg-[#080C14] border border-white/10 flex flex-col lg:flex-row items-center justify-between gap-10">
+        <div className="p-8 sm:p-12 lg:p-14 rounded-3xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-10 transition-colors">
           <div className="space-y-4 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-mono">
-              <Barcode className="w-3.5 h-3.5 text-[#FF7A00]" />
-              <span>{t.homeSections.posEcosystem.badge}</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+            <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#C24E00] dark:text-[#FFA149]">
+              {t.homeSections.posEcosystem.badge}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight leading-[1.15] [text-wrap:balance]">
               {t.homeSections.posEcosystem.titleLine1} <br />
-              <span className="text-[#FF7A00]">{t.homeSections.posEcosystem.titleLine2}</span>
+              <span className="text-[#FF6B00] dark:text-[#FF7A00]">{t.homeSections.posEcosystem.titleLine2}</span>
             </h2>
-            <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
+            <p className="text-slate-600 dark:text-zinc-400 text-sm sm:text-base leading-relaxed">
               {t.homeSections.posEcosystem.description}
             </p>
             <div className="pt-2 grid grid-cols-2 sm:grid-cols-3 gap-4 font-mono text-xs">
-              <div className="p-3 rounded-xl bg-black/40 border border-white/5">
-                <div className="text-zinc-500 text-[10px] uppercase">{t.homeSections.posEcosystem.latencyLabel}</div>
-                <div className="text-white font-bold text-sm mt-0.5 flex items-center gap-1">
-                  <Zap className="w-3.5 h-3.5 text-[#FF7A00]" />
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5">
+                <div className="text-slate-500 dark:text-zinc-500 text-[10px] uppercase">{t.homeSections.posEcosystem.latencyLabel}</div>
+                <div className="text-slate-900 dark:text-white font-bold text-sm mt-0.5 flex items-center gap-1">
+                  <Zap className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF7A00]" />
                   <span>&lt; 150ms</span>
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-black/40 border border-white/5">
-                <div className="text-zinc-500 text-[10px] uppercase">{t.homeSections.posEcosystem.barcodeLabel}</div>
-                <div className="text-white font-bold text-sm mt-0.5">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5">
+                <div className="text-slate-500 dark:text-zinc-500 text-[10px] uppercase">{t.homeSections.posEcosystem.barcodeLabel}</div>
+                <div className="text-slate-900 dark:text-white font-bold text-sm mt-0.5">
                   {t.homeSections.posEcosystem.barcodeValue}
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-black/40 border border-white/5 col-span-2 sm:col-span-1">
-                <div className="text-zinc-500 text-[10px] uppercase">{t.homeSections.posEcosystem.offlineLabel}</div>
-                <div className="text-white font-bold text-sm mt-0.5">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 col-span-2 sm:col-span-1">
+                <div className="text-slate-500 dark:text-zinc-500 text-[10px] uppercase">{t.homeSections.posEcosystem.offlineLabel}</div>
+                <div className="text-slate-900 dark:text-white font-bold text-sm mt-0.5">
                   {t.homeSections.posEcosystem.offlineValue}
                 </div>
               </div>
@@ -520,14 +517,14 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="w-full lg:w-auto shrink-0 flex flex-col sm:flex-row lg:flex-col gap-3">
             <button
               onClick={() => onNavigate('demos')}
-              className="py-3.5 px-6 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
+              className="py-3.5 px-6 rounded-xl bg-[#FF6B00] hover:bg-[#FF8A33] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>{t.homeSections.posEcosystem.launchEmulatorBtn}</span>
             </button>
             <button
               onClick={onOpenDemoModal}
-              className="py-3.5 px-6 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white font-semibold text-xs sm:text-sm border border-white/10 hover:border-white/20 transition-all text-center"
+              className="py-3.5 px-6 rounded-xl bg-slate-100 dark:bg-white/[0.04] hover:bg-slate-200 dark:hover:bg-white/[0.08] text-slate-800 dark:text-white font-semibold text-xs sm:text-sm border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all text-center cursor-pointer"
             >
               {t.homeSections.posEcosystem.requestPosBtn}
             </button>
@@ -538,47 +535,47 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 7. Core Information 5: Proven 3-Step Execution Methodology */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-mono">
-            <span>{t.homeSections.methodology.badge}</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+          <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#C24E00] dark:text-[#FFA149]">
+            {t.homeSections.methodology.badge}
+          </p>
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight leading-[1.15] [text-wrap:balance]">
             {t.homeSections.methodology.title}
           </h2>
-          <p className="text-zinc-400 text-xs sm:text-sm">
+          <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm">
             {t.homeSections.methodology.subtitle}
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Step 1 */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#080C14] border border-white/10 relative space-y-3">
-            <span className="text-2xl font-mono font-black text-zinc-600">01</span>
-            <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+          <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm relative space-y-3">
+            <span className="text-2xl font-mono font-black text-slate-300 dark:text-zinc-600">01</span>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
               {t.homeSections.methodology.step1Title}
             </h3>
-            <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
+            <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-relaxed">
               {t.homeSections.methodology.step1Desc}
             </p>
           </div>
 
           {/* Step 2 */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#080C14] border border-[#FF7A00]/30 relative space-y-3">
-            <span className="text-2xl font-mono font-black text-[#FF7A00]">02</span>
-            <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+          <div className="p-6 sm:p-8 rounded-2xl bg-orange-50/60 dark:bg-[#080C14] border border-orange-200 dark:border-[#FF7A00]/30 shadow-sm relative space-y-3">
+            <span className="text-2xl font-mono font-black text-[#D45500] dark:text-[#FF7A00]">02</span>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
               {t.homeSections.methodology.step2Title}
             </h3>
-            <p className="text-zinc-300 text-xs sm:text-sm leading-relaxed">
+            <p className="text-slate-700 dark:text-zinc-300 text-xs sm:text-sm leading-relaxed">
               {t.homeSections.methodology.step2Desc}
             </p>
           </div>
 
           {/* Step 3 */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#080C14] border border-white/10 relative space-y-3">
-            <span className="text-2xl font-mono font-black text-zinc-600">03</span>
-            <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+          <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm relative space-y-3">
+            <span className="text-2xl font-mono font-black text-slate-300 dark:text-zinc-600">03</span>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
               {t.homeSections.methodology.step3Title}
             </h3>
-            <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
+            <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-relaxed">
               {t.homeSections.methodology.step3Desc}
             </p>
           </div>
@@ -588,21 +585,21 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 8. Core Information 6: Minimal High-Signal Proof & Key Benchmarks */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          <div className="p-6 rounded-2xl bg-[#080C14] border border-white/10 text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-mono font-black text-white">{t.homeSections.benchmarks.speedValue}</div>
-            <div className="text-xs font-mono text-[#FFA149]">{t.homeSections.benchmarks.speedLabel}</div>
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm text-center space-y-1">
+            <div className="text-3xl sm:text-4xl font-mono font-black text-slate-900 dark:text-white">{t.homeSections.benchmarks.speedValue}</div>
+            <div className="text-xs font-mono text-[#D45500] dark:text-[#FFA149]">{t.homeSections.benchmarks.speedLabel}</div>
           </div>
-          <div className="p-6 rounded-2xl bg-[#080C14] border border-white/10 text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-mono font-black text-white">{t.homeSections.benchmarks.autoValue}</div>
-            <div className="text-xs font-mono text-zinc-400">{t.homeSections.benchmarks.autoLabel}</div>
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm text-center space-y-1">
+            <div className="text-3xl sm:text-4xl font-mono font-black text-slate-900 dark:text-white">{t.homeSections.benchmarks.autoValue}</div>
+            <div className="text-xs font-mono text-slate-500 dark:text-zinc-400">{t.homeSections.benchmarks.autoLabel}</div>
           </div>
-          <div className="p-6 rounded-2xl bg-[#080C14] border border-white/10 text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-mono font-black text-white">{t.homeSections.benchmarks.satisfactionValue}</div>
-            <div className="text-xs font-mono text-zinc-400">{t.homeSections.benchmarks.satisfactionLabel}</div>
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm text-center space-y-1">
+            <div className="text-3xl sm:text-4xl font-mono font-black text-slate-900 dark:text-white">{t.homeSections.benchmarks.satisfactionValue}</div>
+            <div className="text-xs font-mono text-slate-500 dark:text-zinc-400">{t.homeSections.benchmarks.satisfactionLabel}</div>
           </div>
-          <div className="p-6 rounded-2xl bg-[#080C14] border border-white/10 text-center space-y-1">
-            <div className="text-3xl sm:text-4xl font-mono font-black text-[#FFA149]">{t.homeSections.benchmarks.prototypeValue}</div>
-            <div className="text-xs font-mono text-zinc-400">{t.homeSections.benchmarks.prototypeLabel}</div>
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#080C14] border border-slate-200 dark:border-white/10 shadow-sm text-center space-y-1">
+            <div className="text-3xl sm:text-4xl font-mono font-black text-[#D45500] dark:text-[#FFA149]">{t.homeSections.benchmarks.prototypeValue}</div>
+            <div className="text-xs font-mono text-slate-500 dark:text-zinc-400">{t.homeSections.benchmarks.prototypeLabel}</div>
           </div>
         </div>
       </section>

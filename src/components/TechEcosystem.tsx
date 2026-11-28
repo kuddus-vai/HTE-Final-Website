@@ -21,9 +21,9 @@ export const TechEcosystem: React.FC = () => {
   ];
 
   return (
-    <section className="py-12 border-y border-white/10 bg-[#0A0D15]/80 overflow-hidden relative">
+    <section className="py-12 border-y border-slate-200 dark:border-white/10 bg-white/70 dark:bg-[#0A0D15]/80 overflow-hidden relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-6 text-center">
-        <p className="text-xs font-mono uppercase tracking-[0.2em] text-slate-400">
+        <p className="text-xs font-mono uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
           {language === 'bn' 
             ? 'মেটা ক্লাউড এপিআই, বিকাশ, পাঠাও, স্টেডফাস্ট ও নেক্সট.জেএস — ১০০% দেশি ও আন্তর্জাতিক ইন্টিগ্রেশন' 
             : 'Native Nervous System Integrations • Zero Silos'}
@@ -36,11 +36,11 @@ export const TechEcosystem: React.FC = () => {
           {partners.concat(partners).map((partner, index) => (
             <div
               key={`${partner.name}-${index}`}
-              className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#FF6B00]/40 transition-colors"
+              className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 shadow-xs hover:border-[#FF6B00]/40 transition-colors"
             >
               <div className="w-2 h-2 rounded-full bg-[#FF6B00]"></div>
-              <span className="text-sm font-semibold text-slate-200">{partner.name}</span>
-              <span className="text-[10px] font-mono text-slate-400 bg-white/5 px-2 py-0.5 rounded">
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{partner.name}</span>
+              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/5 px-2 py-0.5 rounded">
                 {partner.tag}
               </span>
             </div>

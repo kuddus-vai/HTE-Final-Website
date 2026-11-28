@@ -120,17 +120,17 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-md overflow-y-auto overscroll-contain"
       onClick={onClose}
     >
       <div 
-        className="relative w-full max-w-xl bg-[#0E1321] border border-white/15 rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.95)] my-auto overscroll-contain"
+        className="relative w-full max-w-xl bg-white dark:bg-[#0E1321] border border-slate-200 dark:border-white/15 rounded-3xl p-6 sm:p-8 shadow-2xl my-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 transition-colors"
+          className="absolute top-5 right-5 p-2 rounded-full text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
           aria-label="Close modal"
         >
           <X className="w-5 h-5" />
@@ -140,31 +140,31 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
           <div>
             {/* Header matching the campaign image */}
             <div className="mb-6">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF6B00]/15 text-[#FFA149] border border-[#FF6B00]/30 text-xs font-mono font-bold mb-3">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-[#FF6B00]/15 text-[#D45500] dark:text-[#FFA149] border border-orange-200 dark:border-[#FF6B00]/30 text-xs font-mono font-bold mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{isBn ? 'বিশেষ ক্যাম্পেইন অফার' : 'Featured Campaign Offer'}</span>
               </div>
-              <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-['Outfit',sans-serif]">
+              <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 {isBn ? (
                   <>
-                    একটি <span className="text-[#FF7A00]">ফ্রি ওয়েবসাইট ডেমো</span> নিন
+                    একটি <span className="text-[#FF6B00]">ফ্রি ওয়েবসাইট ডেমো</span> নিন
                   </>
                 ) : (
                   <>
-                    Get A <span className="text-[#FF7A00]">Free Website Demo</span>
+                    Get A <span className="text-[#FF6B00]">Free Website Demo</span>
                   </>
                 )}
               </h3>
-              <p className="mt-1 text-xs sm:text-sm text-slate-300">
+              <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 {isBn ? (
                   <>
                     ব্যবসা দ্রুত বাড়াতে আধুনিক ওয়েবসাইট ও অটোমেশন সিস্টেম চান? 
-                    <span className="text-white font-semibold"> তৈরি করুন। বাড়ান। সফল হোন।</span>
+                    <span className="text-slate-900 dark:text-white font-semibold"> তৈরি করুন। বাড়ান। সফল হোন।</span>
                   </>
                 ) : (
                   <>
                     Want a modern website & automation system that helps grow your business? 
-                    <span className="text-white font-semibold"> Build. Grow. Succeed.</span>
+                    <span className="text-slate-900 dark:text-white font-semibold"> Build. Grow. Succeed.</span>
                   </>
                 )}
               </p>
@@ -174,7 +174,7 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'ব্যবসা / ব্র্যান্ডের নাম *' : 'Business / Brand Name *'}
                   </label>
                   <input
@@ -183,40 +183,40 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder={isBn ? 'যেমন: ঢাকা লাইফস্টাইল কোং' : 'e.g. Dhaka Lifestyle Co.'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141B2D] border border-white/10 text-white text-xs sm:text-sm placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#141B2D] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'ব্যবসার ধরন' : 'Business Category'}
                   </label>
                   <select
                     value={businessType}
                     onChange={(e) => setBusinessType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141B2D] border border-white/10 text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#141B2D] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF6B00] focus:ring-1 focus:ring-[#FF6B00] shadow-xs cursor-pointer"
                   >
                     {isBn ? (
                       <>
-                        <option>ই-কমার্স ও রিটেল</option>
-                        <option>ফ্যাশন ও পোশাক</option>
-                        <option>লজিস্টিকস ও সাপ্লাই চেইন</option>
-                        <option>রিয়েল এস্টেট ও প্রোপার্টি</option>
-                        <option>রেস্তোরাঁ ও ক্লাউড কিচেন</option>
-                        <option>প্রফেশনাল এজেন্সি</option>
-                        <option>স্বাস্থ্য ও রূপচর্চা</option>
-                        <option>অন্যান্য সার্ভিস</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">ই-কমার্স ও রিটেল</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">ফ্যাশন ও পোশাক</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">লজিস্টিকস ও সাপ্লাই চেইন</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">রিয়েল এস্টেট ও প্রোপার্টি</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">রেস্তোরাঁ ও ক্লাউড কিচেন</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">প্রফেশনাল এজেন্সি</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">স্বাস্থ্য ও রূপচর্চা</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">অন্যান্য সার্ভিস</option>
                       </>
                     ) : (
                       <>
-                        <option>eCommerce & Retail</option>
-                        <option>Fashion & Apparel</option>
-                        <option>Logistics & Supply Chain</option>
-                        <option>Real Estate & Property</option>
-                        <option>Restaurant & Cloud Kitchen</option>
-                        <option>Professional Agency</option>
-                        <option>Health & Cosmetics</option>
-                        <option>Other Services</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">eCommerce & Retail</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Fashion & Apparel</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Logistics & Supply Chain</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Real Estate & Property</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Restaurant & Cloud Kitchen</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Professional Agency</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Health & Cosmetics</option>
+                        <option className="bg-white text-slate-900 dark:bg-[#141B2D] dark:text-white py-1">Other Services</option>
                       </>
                     )}
                   </select>
@@ -225,7 +225,7 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'আপনার নাম' : 'Your Name'}
                   </label>
                   <input
@@ -233,12 +233,12 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder={isBn ? 'যেমন: আসিফ আহমেদ' : 'e.g. Asif Ahmed'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141B2D] border border-white/10 text-white text-xs sm:text-sm placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#141B2D] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'হোয়াটসঅ্যাপ / ফোন নম্বর *' : 'WhatsApp / Phone Number *'}
                   </label>
                   <input
@@ -247,13 +247,13 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder={isBn ? 'যেমন: 01996-XXXXXX' : 'e.g. 01996-XXXXXX'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141B2D] border border-white/10 text-white text-xs sm:text-sm placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#141B2D] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   {isBn ? 'বর্তমান ফেসবুক পেজ বা ওয়েবসাইট লিংক (যদি থাকে)' : 'Current Facebook Page or Website URL (if any)'}
                 </label>
                 <input
@@ -261,13 +261,13 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
                   value={currentUrl}
                   onChange={(e) => setCurrentUrl(e.target.value)}
                   placeholder={isBn ? 'facebook.com/yourpage বা yourbrand.com' : 'facebook.com/yourpage or yourbrand.com'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141B2D] border border-white/10 text-white text-xs sm:text-sm placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#141B2D] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#FF6B00]"
                 />
               </div>
 
               {/* Multi-select features */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                   {isBn ? 'প্রয়োজনীয় ফিচারসমূহ বেছে নিন:' : 'Select Desired Capabilities:'}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -280,12 +280,12 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
                         onClick={() => toggleFeature(feat)}
                         className={`px-3 py-2 rounded-xl text-left text-xs font-medium border transition-all flex items-center justify-between ${
                           isSelected
-                            ? 'bg-[#FF6B00]/20 border-[#FF6B00] text-white'
-                            : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                            ? 'bg-orange-50 dark:bg-[#FF6B00]/20 border-[#FF6B00] text-slate-900 dark:text-white font-semibold'
+                            : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         <span>{feat}</span>
-                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#FF7A00]" />}
+                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#FF6B00]" />}
                       </button>
                     );
                   })}
@@ -313,8 +313,8 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
                 </button>
               </div>
 
-              <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400 pt-1">
-                <Lock className="w-3 h-3 text-emerald-400" />
+              <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                <Lock className="w-3 h-3 text-emerald-500" />
                 <span>{isBn ? '১০০% ফ্রি • কোনো ক্রেডিট কার্ড নেই • সরাসরি জি-মেইল ও হোয়াটসঅ্যাপে ডেলিভারি' : '100% Free • Direct Delivery to Gmail & WhatsApp'}</span>
               </div>
             </form>
@@ -322,46 +322,46 @@ export const FreeDemoModal: React.FC<FreeDemoModalProps> = ({ isOpen, onClose })
         ) : (
           /* Submission Confirmation View */
           <div className="text-center py-6 space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-2 border border-emerald-500/30">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-2 border border-emerald-300 dark:border-emerald-500/30">
               <CheckCircle2 className="w-8 h-8" />
             </div>
 
-            <h4 className="text-2xl font-bold text-white font-['Outfit',sans-serif]">
+            <h4 className="text-2xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
               {isBn ? 'কোটেশন ও ডেমো রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে!' : 'Demo & Quote Request Dispatched!'}
             </h4>
 
-            <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
               {isBn ? (
                 <>
-                  ধন্যবাদ, <span className="text-white font-semibold">{fullName || businessName}</span>। 
+                  ধন্যবাদ, <span className="text-slate-900 dark:text-white font-semibold">{fullName || businessName}</span>। 
                   আপনার রিকোয়েস্ট সরাসরি আমাদের অফিসিয়াল ইনবক্সে পৌঁছেছে। সাভার/ঢাকা আর্কিটেক্ট টিম আপনার ব্যবসার জন্য কাস্টম প্রিভিউ প্রস্তুত করছে।
                 </>
               ) : (
                 <>
-                  Thank you, <span className="text-white font-semibold">{fullName || businessName}</span>. 
+                  Thank you, <span className="text-slate-900 dark:text-white font-semibold">{fullName || businessName}</span>. 
                   Your blueprint inquiry has been dispatched directly to our official inbox.
                 </>
               )}
             </p>
 
             {/* Direct Gmail Delivery Badge */}
-            <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 max-w-md mx-auto text-left text-xs flex items-start gap-2.5">
-              <Mail className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+            <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 max-w-md mx-auto text-left text-xs flex items-start gap-2.5">
+              <Mail className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 flex-shrink-0" />
               <div className="space-y-0.5">
-                <div className="text-emerald-300 font-bold flex items-center gap-1.5">
+                <div className="text-emerald-800 dark:text-emerald-300 font-bold flex items-center gap-1.5">
                   <span>{isBn ? 'জি-মেইল ইনবক্সে সফলভাবে প্রেরিত' : 'Sent Directly to Provided Gmail'}</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
                 </div>
-                <div className="text-slate-300 font-mono text-[11px]">
+                <div className="text-slate-700 dark:text-slate-300 font-mono text-[11px]">
                   {PRIMARY_GMAIL}
                 </div>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#141B2D] border border-white/10 max-w-md mx-auto text-left text-xs space-y-1.5 font-mono">
-              <div className="text-slate-400">{isBn ? 'ব্যবসা:' : 'Business:'} <span className="text-white">{businessName}</span></div>
-              <div className="text-slate-400">{isBn ? 'ক্যাটাগরি:' : 'Category:'} <span className="text-white">{businessType}</span></div>
-              <div className="text-slate-400">{isBn ? 'ডেলিভারি সময়:' : 'Turnaround:'} <span className="text-emerald-400 font-bold">{isBn ? '২৪ ঘণ্টার মধ্যে' : 'Within 24 Hours'}</span></div>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#141B2D] border border-slate-200 dark:border-white/10 max-w-md mx-auto text-left text-xs space-y-1.5 font-mono">
+              <div className="text-slate-500 dark:text-slate-400">{isBn ? 'ব্যবসা:' : 'Business:'} <span className="text-slate-900 dark:text-white font-semibold">{businessName}</span></div>
+              <div className="text-slate-500 dark:text-slate-400">{isBn ? 'ক্যাটাগরি:' : 'Category:'} <span className="text-slate-900 dark:text-white font-semibold">{businessType}</span></div>
+              <div className="text-slate-500 dark:text-slate-400">{isBn ? 'ডেলিভারি সময়:' : 'Turnaround:'} <span className="text-emerald-600 dark:text-emerald-400 font-bold">{isBn ? '২৪ ঘণ্টার মধ্যে' : 'Within 24 Hours'}</span></div>
             </div>
 
             <div className="pt-3 flex flex-col gap-2.5 max-w-md mx-auto">

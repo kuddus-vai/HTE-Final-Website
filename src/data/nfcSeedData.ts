@@ -1,5 +1,29 @@
 import { NfcProfile, NfcCard, NfcUser } from '../types/nfc';
 
+// Designated primary owner identity (email only — password is never hardcoded in source code)
+export const PRIMARY_ADMIN_EMAIL = 'avimistry48@gmail.com';
+export const PRIMARY_ADMIN_NAME = 'Avi Mistry';
+
+// Initial seeded user directory (no hardcoded passwords — authentication uses Supabase Auth or local bcrypt setup)
+export const INITIAL_NFC_USERS: NfcUser[] = [
+  {
+    id: 'usr-1',
+    email: PRIMARY_ADMIN_EMAIL,
+    full_name: PRIMARY_ADMIN_NAME,
+    role: 'admin',
+    phone: '+8801996921149',
+    created_at: '2026-10-15T10:00:00Z'
+  },
+  {
+    id: 'usr-2',
+    email: 'tanzim@gridlabs.xyz',
+    full_name: 'Dr. Tanzim Rahman',
+    role: 'user',
+    phone: '+8801711000000',
+    created_at: '2026-10-20T10:00:00Z'
+  }
+];
+
 // Initial pre-configured seed profiles for all 4 products
 export const INITIAL_NFC_PROFILES: NfcProfile[] = [
   {
@@ -111,20 +135,84 @@ export const INITIAL_NFC_PROFILES: NfcProfile[] = [
 ];
 
 export const INITIAL_NFC_CARDS: NfcCard[] = [
-  { id: 'card-1', card_uid: 'HTC-CARD-9901', activation_pin: '8821', product_type: 'business_card', assigned_profile_id: 'prof-ceo-1', assigned_user_id: 'usr-1', status: 'active', created_at: '2026-10-15T10:00:00Z' },
-  { id: 'card-2', card_uid: 'HTC-STAND-3320', activation_pin: '4490', product_type: 'google_review', assigned_profile_id: 'prof-review-2', assigned_user_id: 'usr-1', status: 'active', created_at: '2026-10-18T10:00:00Z' },
-  { id: 'card-3', card_uid: 'HTC-SHARE-7741', activation_pin: '1299', product_type: 'social_share', assigned_profile_id: 'prof-social-3', assigned_user_id: 'usr-2', status: 'active', created_at: '2026-10-20T10:00:00Z' },
-  { id: 'card-4', card_uid: 'HTC-RING-5502', activation_pin: '9002', product_type: 'smart_ring', assigned_profile_id: 'prof-ring-4', assigned_user_id: 'usr-2', status: 'active', created_at: '2026-10-25T10:00:00Z' },
-  // Blank cards ready for activation
-  { id: 'card-5', card_uid: 'HTC-BLANK-1001', activation_pin: '7732', product_type: 'business_card', status: 'unactivated', created_at: '2026-11-01T10:00:00Z' },
-  { id: 'card-6', card_uid: 'HTC-BLANK-2002', activation_pin: '6641', product_type: 'google_review', status: 'unactivated', created_at: '2026-11-01T10:00:00Z' },
-  { id: 'card-7', card_uid: 'HTC-BLANK-3003', activation_pin: '5518', product_type: 'smart_ring', status: 'unactivated', created_at: '2026-11-01T10:00:00Z' },
+  {
+    id: 'card-1',
+    card_uid: 'HTC-CARD-9901',
+    activation_pin: '8821',
+    product_type: 'business_card',
+    assigned_profile_id: 'prof-ceo-1',
+    assigned_user_id: 'usr-1',
+    status: 'active',
+    activated_at: '2026-10-15T10:00:00Z',
+    hosting_expires_at: '2029-10-15T10:00:00Z',
+    batch_label: 'BATCH-2026-Q4',
+    created_at: '2026-10-15T10:00:00Z'
+  },
+  {
+    id: 'card-2',
+    card_uid: 'HTC-STAND-3320',
+    activation_pin: '4490',
+    product_type: 'google_review',
+    assigned_profile_id: 'prof-review-2',
+    assigned_user_id: 'usr-1',
+    status: 'active',
+    activated_at: '2026-10-18T10:00:00Z',
+    hosting_expires_at: '2029-10-18T10:00:00Z',
+    batch_label: 'BATCH-2026-Q4',
+    created_at: '2026-10-18T10:00:00Z'
+  },
+  {
+    id: 'card-3',
+    card_uid: 'HTC-SHARE-7741',
+    activation_pin: '1299',
+    product_type: 'social_share',
+    assigned_profile_id: 'prof-social-3',
+    assigned_user_id: 'usr-2',
+    status: 'active',
+    activated_at: '2026-10-20T10:00:00Z',
+    hosting_expires_at: '2029-10-20T10:00:00Z',
+    batch_label: 'BATCH-2026-Q4',
+    created_at: '2026-10-20T10:00:00Z'
+  },
+  {
+    id: 'card-4',
+    card_uid: 'HTC-RING-5502',
+    activation_pin: '9002',
+    product_type: 'smart_ring',
+    assigned_profile_id: 'prof-ring-4',
+    assigned_user_id: 'usr-2',
+    status: 'active',
+    activated_at: '2023-12-10T10:00:00Z',
+    hosting_expires_at: '2026-12-10T10:00:00Z',
+    batch_label: 'BATCH-2023-EARLY',
+    created_at: '2023-12-10T10:00:00Z'
+  },
+  // Blank cards ready for activation or pre-assignment
+  {
+    id: 'card-5',
+    card_uid: 'HTC-BLANK-1001',
+    activation_pin: '7732',
+    product_type: 'business_card',
+    status: 'unactivated',
+    batch_label: 'STOCK-NOV-2026',
+    created_at: '2026-11-01T10:00:00Z'
+  },
+  {
+    id: 'card-6',
+    card_uid: 'HTC-BLANK-2002',
+    activation_pin: '6641',
+    product_type: 'google_review',
+    status: 'unactivated',
+    batch_label: 'STOCK-NOV-2026',
+    created_at: '2026-11-01T10:00:00Z'
+  },
+  {
+    id: 'card-7',
+    card_uid: 'HTC-BLANK-3003',
+    activation_pin: '5518',
+    product_type: 'smart_ring',
+    status: 'unactivated',
+    batch_label: 'STOCK-NOV-2026',
+    created_at: '2026-11-01T10:00:00Z'
+  }
 ];
-
-export const INITIAL_USER: NfcUser = {
-  id: 'usr-1',
-  email: 'client@hightechenterprise.xyz',
-  full_name: 'High-Tech Client',
-  role: 'admin',
-  created_at: '2026-10-15T10:00:00Z'
-};

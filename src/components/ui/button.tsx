@@ -9,21 +9,21 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gradient-to-r from-[#FF6B00] to-[#FF8A33] text-white shadow-lg shadow-[#FF6B00]/25 hover:shadow-xl hover:shadow-[#FF6B00]/35 hover:brightness-110 border border-[#FF8A33]/40",
+          "bg-gradient-to-r from-[#FF6B00] to-[#FF8A33] text-white shadow-md shadow-[#FF6B00]/25 hover:shadow-lg hover:shadow-[#FF6B00]/35 hover:brightness-105 border border-[#FF8A33]/40",
         destructive:
           "bg-red-600 text-white shadow-xs hover:bg-red-700",
         outline:
-          "border border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08] hover:text-white hover:border-white/20 backdrop-blur-md",
+          "border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-white/[0.03] text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-white/20 shadow-xs backdrop-blur-md",
         secondary:
-          "bg-slate-900 text-slate-100 border border-slate-800 hover:bg-slate-800 hover:border-slate-700",
+          "bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-800",
         ghost:
-          "text-slate-300 hover:bg-white/[0.06] hover:text-white",
+          "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white",
         link:
-          "text-[#FF8A33] underline-offset-4 hover:underline p-0 h-auto font-medium",
+          "text-[#E05300] dark:text-[#FF8A33] underline-offset-4 hover:underline p-0 h-auto font-medium",
         glow:
-          "bg-[#FF6B00] text-white font-bold shadow-[0_0_24px_rgba(255,107,0,0.4)] hover:shadow-[0_0_32px_rgba(255,107,0,0.6)] hover:bg-[#ff7a1a]",
+          "bg-[#FF6B00] text-white font-bold shadow-[0_4px_20px_rgba(255,107,0,0.35)] hover:shadow-[0_6px_28px_rgba(255,107,0,0.5)] hover:bg-[#ff7a1a]",
         glass:
-          "bg-white/[0.05] text-white border border-white/15 backdrop-blur-xl hover:bg-white/[0.1] hover:border-white/30"
+          "bg-white/80 dark:bg-white/[0.05] text-slate-900 dark:text-white border border-slate-200/80 dark:border-white/15 backdrop-blur-xl hover:bg-white dark:hover:bg-white/[0.1] shadow-xs"
       },
       size: {
         default: "h-10 px-5 py-2",

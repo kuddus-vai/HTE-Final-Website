@@ -14,36 +14,36 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
   const [currency, setCurrency] = useState<'BDT' | 'USD'>(() => language === 'bn' ? 'BDT' : 'USD');
 
   return (
-    <section id="pricing" className="py-24 bg-[#0A0D15] relative border-t border-white/10">
+    <section id="pricing" className="py-24 bg-slate-50 dark:bg-[#0A0D15] relative border-t border-slate-200 dark:border-white/10 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-14">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FF6B00]/10 border border-[#FF6B00]/30 text-xs font-mono font-semibold text-[#FF8A33] mb-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-[#FF6B00]/10 border border-orange-200 dark:border-[#FF6B00]/30 text-xs font-mono font-semibold text-[#D45500] dark:text-[#FF8A33] mb-4 shadow-xs">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{t.badge}</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white font-['Outfit',sans-serif]">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
             {language === 'bn' ? (
-              <>স্বচ্ছ ও সাশ্রয়ী <span className="text-[#FF7A00]">প্যাকেজসমূহ</span></>
+              <>স্বচ্ছ ও সাশ্রয়ী <span className="text-[#FF6B00] dark:text-[#FF7A00]">প্যাকেজসমূহ</span></>
             ) : (
-              <>Transparent <span className="text-[#FF7A00]">Packages</span></>
+              <>Transparent <span className="text-[#FF6B00] dark:text-[#FF7A00]">Packages</span></>
             )}
           </h2>
-          <p className="mt-4 text-slate-300 text-sm sm:text-base">
+          <p className="mt-4 text-slate-600 dark:text-slate-300 text-sm sm:text-base">
             {t.subtitle}
           </p>
 
           {/* Currency Switcher */}
           <div className="flex items-center justify-center gap-2 mt-6">
-            <span className="text-xs text-slate-400 font-mono">{language === 'bn' ? 'মুদ্রা:' : 'Currency:'}</span>
-            <div className="p-1 rounded-xl bg-[#0E131F] border border-white/10 inline-flex">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">{language === 'bn' ? 'মুদ্রা:' : 'Currency:'}</span>
+            <div className="p-1 rounded-xl bg-white dark:bg-[#0E131F] border border-slate-200 dark:border-white/10 shadow-xs inline-flex">
               <button
                 onClick={() => setCurrency('BDT')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   currency === 'BDT'
                     ? 'bg-[#FF6B00] text-white shadow'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 ৳ BDT (বাংলাদেশ)
@@ -53,7 +53,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   currency === 'USD'
                     ? 'bg-[#FF6B00] text-white shadow'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 $ USD (International)
@@ -143,8 +143,8 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
                 key={plan.id}
                 className={`rounded-3xl p-8 flex flex-col justify-between transition-all duration-300 relative ${
                   plan.popular
-                    ? 'bg-gradient-to-b from-[#141C2E] to-[#0E1422] border-2 border-[#FF6B00] shadow-[0_15px_40px_rgba(255,107,0,0.25)] lg:-translate-y-2'
-                    : 'bg-[#0E131F] border border-white/10 hover:border-white/20'
+                    ? 'bg-gradient-to-b from-orange-50/70 to-white dark:from-[#141C2E] dark:to-[#0E1422] border-2 border-[#FF6B00] shadow-[0_15px_40px_rgba(255,107,0,0.18)] lg:-translate-y-2'
+                    : 'bg-white dark:bg-[#0E131F] border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-sm hover:shadow-md'
                 }`}
               >
                 {plan.popular && (
@@ -155,40 +155,40 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
 
                 <div>
                   <div className="mb-4">
-                    <h3 className="text-xl font-bold text-white font-['Outfit',sans-serif]">
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                       {planName}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1 min-h-[32px]">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 min-h-[32px]">
                       {planTagline}
                     </p>
                   </div>
 
-                  <div className="py-4 my-2 border-y border-white/10">
-                    <div className="text-3xl sm:text-4xl font-black text-white font-mono">
+                  <div className="py-4 my-2 border-y border-slate-100 dark:border-white/10">
+                    <div className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-mono">
                       {price}
                     </div>
-                    <div className="text-[11px] text-[#FF8A33] font-mono mt-1">
+                    <div className="text-[11px] text-[#D45500] dark:text-[#FF8A33] font-mono mt-1 font-semibold">
                       {planPeriod}
                     </div>
                   </div>
 
                   {/* Feature list */}
                   <div className="space-y-3 my-6">
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">
                       {language === 'bn' ? 'প্যাকেজে যা যা অন্তর্ভুক্ত:' : "What's Included:"}
                     </div>
                     {planFeatures.map((feature, i) => (
-                      <div key={i} className="flex items-start gap-2.5 text-xs text-slate-200">
-                        <Check className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+                      <div key={i} className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
                         <span>{feature}</span>
                       </div>
                     ))}
 
                     {planNotIncluded && planNotIncluded.length > 0 && (
-                      <div className="pt-3 border-t border-white/5 space-y-2">
+                      <div className="pt-3 border-t border-slate-100 dark:border-white/5 space-y-2">
                         {planNotIncluded.map((item, i) => (
-                          <div key={i} className="flex items-start gap-2.5 text-xs text-slate-400 line-through opacity-70">
-                            <X className="w-4 h-4 text-rose-400/80 flex-shrink-0 mt-0.5" />
+                          <div key={i} className="flex items-start gap-2.5 text-xs text-slate-400 dark:text-slate-500 line-through opacity-70">
+                            <X className="w-4 h-4 text-rose-500/80 dark:text-rose-400/80 flex-shrink-0 mt-0.5" />
                             <span>{item}</span>
                           </div>
                         ))}
@@ -197,13 +197,13 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-white/10 space-y-3">
+                <div className="pt-4 border-t border-slate-100 dark:border-white/10 space-y-3">
                   <button
                     onClick={onOpenDemoModal}
                     className={`w-full py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       plan.popular
-                        ? 'bg-[#FF6B00] hover:bg-[#FF8A33] text-white shadow-[0_0_20px_rgba(255,107,0,0.4)]'
-                        : 'bg-white/10 hover:bg-white/15 text-white'
+                        ? 'bg-[#FF6B00] hover:bg-[#FF8A33] text-white shadow-[0_0_20px_rgba(255,107,0,0.3)]'
+                        : 'bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-900 dark:text-white'
                     }`}
                   >
                     <span>{planCta}</span>
@@ -214,7 +214,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
                     href={COMPANY_INFO.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block text-center text-[11px] text-slate-400 hover:text-emerald-400 transition-colors"
+                    className="block text-center text-[11px] text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                   >
                     {language === 'bn' ? 'অথবা হোয়াটসঅ্যাপে কথা বলুন' : 'Or discuss customization on WhatsApp'}
                   </a>
@@ -226,12 +226,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onOpenDemoModal 
         </div>
 
         {/* Security & Guarantee note */}
-        <div className="mt-14 p-6 rounded-2xl bg-[#0E131F]/60 border border-white/10 max-w-3xl mx-auto text-center flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-slate-300">
-          <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+        <div className="mt-14 p-6 rounded-2xl bg-white dark:bg-[#0E131F]/60 border border-slate-200 dark:border-white/10 shadow-sm max-w-3xl mx-auto text-center flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-slate-700 dark:text-slate-300">
+          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div className="text-left">
-            <span className="text-white font-bold">{language === 'bn' ? '১০০% লঞ্চ গ্যারান্টি:' : '100% Launch Guarantee:'}</span> {language === 'bn'
+            <span className="text-slate-900 dark:text-white font-bold">{language === 'bn' ? '১০০% লঞ্চ গ্যারান্টি:' : '100% Launch Guarantee:'}</span> {language === 'bn'
               ? 'প্রতিটি সিস্টেম হ্যান্ডওভারের আগে নিখুঁতভাবে টেস্ট করা হয়, সাথে আপনার কর্মীদের ট্রেনিং এবং সাভার/ঢাকা ইঞ্জিনিয়ারদের সরাসরি হটলাইন সাপোর্ট প্রদান করা হয়।'
               : 'Every deployment is rigorously tested before handover, including training for your staff and direct engineer hotline access in Savar/Dhaka.'}
           </div>

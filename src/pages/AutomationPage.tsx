@@ -48,28 +48,28 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ onNavigate }) =>
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#FF6B00]/40 bg-[#FF6B00]/10 text-[#FF6B00] text-sm font-semibold mb-6">
           <Bot className="w-4 h-4" /> n8n workflows · AI agents · CRM sync
         </div>
-        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-tight">
+        <h1 className="text-4xl sm:text-6xl font-black tracking-tight leading-tight text-slate-900 dark:text-white font-['Outfit',sans-serif]">
           Put your business<br />on <span className="text-[#FF6B00]">autopilot.</span>
         </h1>
-        <p className="mt-6 text-lg text-slate-400 max-w-2xl mx-auto">
+        <p className="mt-6 text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
           Custom automation systems for agencies, SaaS founders, and service businesses —
           built on n8n, with approval gates so you stay in control.
         </p>
         <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
           <button
             onClick={() => onNavigate('contact')}
-            className="px-8 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold transition flex items-center justify-center gap-2"
+            className="px-8 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-[#FF6B00]/25"
           >
             Get a free automation audit <ArrowRight className="w-5 h-5" />
           </button>
           <button
             onClick={() => onNavigate('websites')}
-            className="px-8 py-3.5 rounded-xl border border-slate-700 hover:border-[#FF6B00] font-bold transition"
+            className="px-8 py-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-transparent text-slate-800 dark:text-slate-200 hover:border-[#FF6B00] font-bold transition shadow-xs"
           >
             Need a website first?
           </button>
         </div>
-        <div className="mt-6 flex items-center justify-center gap-2 text-sm text-slate-500">
+        <div className="mt-6 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
           <ShieldCheck className="w-4 h-4 text-[#FF6B00]" />
           <span>Free audit — you keep the scoped plan either way</span>
         </div>
@@ -77,25 +77,25 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ onNavigate }) =>
 
       {/* Offers */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center">What we automate</h2>
+        <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white text-center font-['Outfit',sans-serif]">What we automate</h2>
         <div className="mt-10 grid md:grid-cols-3 gap-6">
           {OFFERS.map((o) => (
-            <div key={o.name} className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 flex flex-col">
+            <div key={o.name} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 p-8 flex flex-col shadow-sm hover:shadow-md transition">
               <div className="w-12 h-12 rounded-xl bg-[#FF6B00]/15 flex items-center justify-center mb-5">
                 <o.icon className="w-6 h-6 text-[#FF6B00]" />
               </div>
-              <h3 className="text-xl font-bold">{o.name}</h3>
-              <p className="mt-2 text-slate-400 text-sm">{o.blurb}</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">{o.name}</h3>
+              <p className="mt-2 text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{o.blurb}</p>
               <ul className="mt-6 space-y-3 flex-1">
                 {o.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2 text-sm text-slate-300">
+                  <li key={f} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
                     <Check className="w-4 h-4 text-[#FF6B00] mt-0.5 shrink-0" /> {f}
                   </li>
                 ))}
               </ul>
               <button
                 onClick={() => onNavigate('contact')}
-                className="mt-8 w-full py-3 rounded-xl border border-slate-700 hover:border-[#FF6B00] font-bold transition"
+                className="mt-8 w-full py-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-[#FF6B00] bg-slate-50 dark:bg-transparent text-slate-800 dark:text-white font-bold transition"
               >
                 Discuss my workflow
               </button>
@@ -106,17 +106,17 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ onNavigate }) =>
 
       {/* Process — the Antigravity Protocol */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center">The Antigravity Protocol</h2>
-        <p className="text-slate-400 text-center mt-3 max-w-xl mx-auto">Our build method: audit before architecture, architecture before automation.</p>
+        <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white text-center font-['Outfit',sans-serif]">The Antigravity Protocol</h2>
+        <p className="text-slate-600 dark:text-slate-400 text-center mt-3 max-w-xl mx-auto text-sm sm:text-base">Our build method: audit before architecture, architecture before automation.</p>
         <div className="mt-10 grid sm:grid-cols-3 gap-6 max-w-4xl mx-auto">
           {STEPS.map((s, i) => (
-            <div key={s.title} className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
+            <div key={s.title} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 p-6 shadow-sm">
               <div className="w-11 h-11 rounded-xl bg-[#FF6B00]/15 flex items-center justify-center mb-4">
                 <s.icon className="w-5 h-5 text-[#FF6B00]" />
               </div>
-              <div className="text-xs font-bold text-slate-500">STEP {i + 1}</div>
-              <h3 className="text-lg font-bold mt-1">{s.title}</h3>
-              <p className="text-slate-400 text-sm mt-2">{s.text}</p>
+              <div className="text-xs font-bold text-[#FF6B00] tracking-wider font-mono">STEP {i + 1}</div>
+              <h3 className="text-lg font-bold mt-1 text-slate-900 dark:text-white font-['Outfit',sans-serif]">{s.title}</h3>
+              <p className="text-slate-600 dark:text-slate-400 text-sm mt-2 leading-relaxed">{s.text}</p>
             </div>
           ))}
         </div>
@@ -124,15 +124,15 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ onNavigate }) =>
 
       {/* FAQ */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto py-16">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-center mb-10">Questions, answered</h2>
+        <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white text-center mb-10 font-['Outfit',sans-serif]">Questions, answered</h2>
         <div className="space-y-4">
           {FAQS.map((f) => (
-            <details key={f.q} className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 group">
-              <summary className="font-bold cursor-pointer list-none flex justify-between items-center">
+            <details key={f.q} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 p-6 group shadow-xs">
+              <summary className="font-bold text-slate-900 dark:text-white cursor-pointer list-none flex justify-between items-center">
                 {f.q}
                 <span className="text-[#FF6B00] text-xl group-open:rotate-45 transition">+</span>
               </summary>
-              <p className="text-slate-400 text-sm mt-3">{f.a}</p>
+              <p className="text-slate-600 dark:text-slate-400 text-sm mt-3 leading-relaxed">{f.a}</p>
             </details>
           ))}
         </div>
@@ -140,12 +140,12 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({ onNavigate }) =>
 
       {/* Final CTA */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto py-16 pb-24 text-center">
-        <div className="rounded-3xl border border-[#FF6B00]/30 bg-gradient-to-b from-[#FF6B00]/10 to-transparent p-12">
-          <h2 className="text-3xl sm:text-4xl font-extrabold">Find out what automation<br />is worth to you. Free.</h2>
-          <p className="text-slate-400 mt-4 max-w-xl mx-auto">30 minutes, zero pitch. You leave with a scoped automation plan — yours to keep.</p>
+        <div className="rounded-3xl border border-[#FF6B00]/30 bg-gradient-to-b from-[#FF6B00]/10 via-white to-slate-50 dark:from-[#FF6B00]/10 dark:via-transparent dark:to-transparent p-12 shadow-sm">
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">Find out what automation<br />is worth to you. Free.</h2>
+          <p className="text-slate-600 dark:text-slate-400 mt-4 max-w-xl mx-auto text-sm sm:text-base">30 minutes, zero pitch. You leave with a scoped automation plan — yours to keep.</p>
           <button
             onClick={() => onNavigate('contact')}
-            className="mt-8 px-8 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold transition inline-flex items-center gap-2"
+            className="mt-8 px-8 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold transition inline-flex items-center gap-2 shadow-lg shadow-[#FF6B00]/25"
           >
             <MessageCircle className="w-5 h-5" /> Book my free audit
           </button>

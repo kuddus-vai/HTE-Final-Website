@@ -89,28 +89,28 @@ export const LiveDemoModal: React.FC<LiveDemoModalProps> = ({ demo, onClose, onO
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md overflow-hidden"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 dark:bg-black/90 backdrop-blur-md overflow-hidden"
       onClick={onClose}
     >
       <div 
-        className={`relative w-full ${demo.previewType === 'interactive-pos' ? 'max-w-6xl' : 'max-w-5xl'} h-[92vh] max-h-[850px] bg-[#0B0F19] border border-white/20 rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.95)] flex flex-col my-auto`}
+        className={`relative w-full ${demo.previewType === 'interactive-pos' ? 'max-w-6xl' : 'max-w-5xl'} h-[92vh] max-h-[850px] bg-white dark:bg-[#0B0F19] border border-slate-200 dark:border-white/20 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col my-auto`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Control Header */}
-        <div className="px-4 sm:px-6 py-3 bg-[#0E1424] border-b border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3 bg-slate-100 dark:bg-[#0E1424] border-b border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm sm:text-base font-bold text-white font-['Outfit',sans-serif] truncate max-w-[200px] sm:max-w-md">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif] truncate max-w-[200px] sm:max-w-md">
                   {activeTitle}
                 </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FF6B00]/20 text-[#FFA149] border border-[#FF6B00]/30 shrink-0">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-100 dark:bg-[#FF6B00]/20 text-[#D45500] dark:text-[#FFA149] border border-orange-200 dark:border-[#FF6B00]/30 shrink-0 font-medium">
                   {activeBadge}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400">
-                Industry: <span className="text-slate-200">{activeIndustry}</span> • Client: <span className="text-slate-200">{activeClient}</span>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Industry: <span className="text-slate-700 dark:text-slate-200">{activeIndustry}</span> • Client: <span className="text-slate-700 dark:text-slate-200">{activeClient}</span>
               </div>
             </div>
           </div>

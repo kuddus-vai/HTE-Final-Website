@@ -78,10 +78,10 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
           <MessageSquare className="w-3.5 h-3.5" />
           <span>{isBn ? 'তাৎক্ষণিক এক্সিকিউটিভ রেসপন্স' : 'INSTANT EXECUTIVE RESPONSE'}</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-['Outfit',sans-serif] tracking-tight">
+        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif] tracking-tight">
           {isBn ? 'আপনার ব্যবসার কার্যক্রম অটোমেট করতে প্রস্তুত?' : 'Ready to Automate Your Operations?'}
         </h1>
-        <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+        <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
           {isBn 
             ? 'আমাদের সাভার, ঢাকা ইঞ্জিনিয়ারিং সদর দপ্তরে সরাসরি যোগাযোগ করুন। আমরা হোয়াটসঅ্যাপে ৩ মিনিটের মধ্যে রিপ্লাই দিই এবং যেকোনো সিদ্ধান্তের আগেই লাইভ ইন্টারঅ্যাক্টিভ প্রোটোটাইপ ডেমো প্রদান করি।'
             : 'Reach out directly to our Savar, Dhaka engineering headquarters. We respond in under 3 minutes on WhatsApp and provide a live interactive prototype before you make any commitment.'}
@@ -92,38 +92,38 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
         
         {/* Left Side: Interactive Request Form */}
-        <div className="lg:col-span-7 bg-[#0C101C] border border-white/15 rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+        <div className="lg:col-span-7 bg-white dark:bg-[#0C101C] border border-slate-200 dark:border-white/15 rounded-3xl p-6 sm:p-10 shadow-sm dark:shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-[#FF6B00]/10 rounded-full blur-3xl pointer-events-none"></div>
 
           {submitted ? (
             <div className="text-center py-12 space-y-5">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-500 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h2 className="text-2xl font-bold text-white font-['Outfit',sans-serif]">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 {isBn ? 'কোটেশন রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে!' : 'Quote & Blueprint Dispatched!'}
               </h2>
-              <p className="text-sm text-slate-300 max-w-md mx-auto">
+              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
                 {isBn ? (
                   <>
-                    ধন্যবাদ, <span className="text-white font-bold">{formData.name}</span>। আপনার কোটেশন ও আর্কিটেকচারাল ব্লুপ্রিন্ট রিকোয়েস্টটি সরাসরি আমাদের অফিসিয়াল ইনবক্সে পৌঁছেছে। সিনিয়র টেকনিক্যাল কনসালট্যান্ট দ্রুত আপনার সাথে যোগাযোগ করবেন।
+                    ধন্যবাদ, <span className="text-slate-900 dark:text-white font-bold">{formData.name}</span>। আপনার কোটেশন ও আর্কিটেকচারাল ব্লুপ্রিন্ট রিকোয়েস্টটি সরাসরি আমাদের অফিসিয়াল ইনবক্সে পৌঁছেছে। সিনিয়র টেকনিক্যাল কনসালট্যান্ট দ্রুত আপনার সাথে যোগাযোগ করবেন।
                   </>
                 ) : (
                   <>
-                    Thank you, <span className="text-white font-bold">{formData.name}</span>. Your quotation and architectural blueprint request has been delivered directly to our official inbox.
+                    Thank you, <span className="text-slate-900 dark:text-white font-bold">{formData.name}</span>. Your quotation and architectural blueprint request has been delivered directly to our official inbox.
                   </>
                 )}
               </p>
 
               {/* Direct Gmail Delivery Confirmation Badge */}
-              <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 max-w-md mx-auto text-left text-xs flex items-start gap-2.5">
-                <Mail className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+              <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 max-w-md mx-auto text-left text-xs flex items-start gap-2.5">
+                <Mail className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 flex-shrink-0" />
                 <div className="space-y-0.5">
-                  <div className="text-emerald-300 font-bold flex items-center gap-1.5">
+                  <div className="text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1.5">
                     <span>{isBn ? 'অফিসিয়াল জি-মেইলে সরাসরি পৌঁছেছে' : 'Sent Directly to Provided Gmail'}</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
                   </div>
-                  <div className="text-slate-300 font-mono text-[11px]">
+                  <div className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
                     {PRIMARY_GMAIL}
                   </div>
                 </div>
@@ -145,7 +145,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                     href={gmailComposeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-4 py-3 rounded-xl bg-cyan-950/40 border border-cyan-500/30 hover:bg-cyan-900/40 text-cyan-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors"
+                    className="px-4 py-3 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-500/30 hover:bg-cyan-100 dark:hover:bg-cyan-900/40 text-cyan-800 dark:text-cyan-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors"
                   >
                     <Mail className="w-4 h-4" />
                     <span>{isBn ? 'জি-মেইলে সরাসরি দেখুন' : 'View in Gmail'}</span>
@@ -155,7 +155,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
 
                 <button
                   onClick={() => setSubmitted(false)}
-                  className="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="px-4 py-3 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   {isBn ? 'আরেকটি অনুসন্ধান পাঠান' : 'Submit Another Inquiry'}
                 </button>
@@ -163,11 +163,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="relative z-10 space-y-5">
-              <div className="border-b border-white/10 pb-4">
-                <h2 className="text-xl font-bold text-white font-['Outfit',sans-serif]">
+              <div className="border-b border-slate-200 dark:border-white/10 pb-4">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                   {isBn ? 'তাৎক্ষণিক আর্কিটেকচারাল ব্লুপ্রিন্ট ও ফ্রি ডেমোর অনুরোধ' : 'Request an Instant Architectural Blueprint'}
                 </h2>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                   {isBn 
                     ? 'আপনার ব্যবসা সম্পর্কে আমাদের জানান। আমরা আপনার টিমের জন্য একটি ফ্রি কার্যকরী প্রোটোটাইপ ডেমো তৈরি করব।'
                     : 'Tell us about your business. We will create a free working prototype demo for your team.'}
@@ -176,7 +176,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'আপনার পুরো নাম *' : 'Your Full Name *'}
                   </label>
                   <input
@@ -185,12 +185,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                     placeholder={isBn ? 'যেমন: তানভীর আহমেদ' : 'e.g. Tanvir Ahmed'}
                     value={formData.name}
                     onChange={e => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'হোয়াটসঅ্যাপ / ফোন নম্বর *' : 'WhatsApp / Phone Number *'}
                   </label>
                   <input
@@ -199,14 +199,14 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                     placeholder={isBn ? 'যেমন: 01996-921149' : 'e.g. 01996-921149'}
                     value={formData.phone}
                     onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'কোম্পানি / ব্র্যান্ডের নাম' : 'Company / Brand Name'}
                   </label>
                   <input
@@ -214,12 +214,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                     placeholder={isBn ? 'যেমন: আরবান থ্রেডস বাংলাদেশ' : 'e.g. Urban Threads Bangladesh'}
                     value={formData.company}
                     onChange={e => setFormData({ ...formData, company: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
                     {isBn ? 'ইমেইল অ্যাড্রেস' : 'Email Address'}
                   </label>
                   <input
@@ -227,65 +227,65 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                     placeholder={isBn ? 'যেমন: founder@company.com' : 'e.g. founder@company.com'}
                     value={formData.email}
                     onChange={e => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 font-semibold">
                     {isBn ? 'প্রধান যে সেবাটি প্রয়োজন' : 'Primary Solution Needed'}
                   </label>
                   <select
                     value={formData.serviceInterest}
                     onChange={e => setFormData({ ...formData, serviceInterest: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-[#111726] border border-white/10 text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF6B00] focus:ring-1 focus:ring-[#FF6B00] shadow-xs cursor-pointer transition-colors"
                   >
                     {isBn ? (
                       <>
-                        <option value="whatsapp-automation">হোয়াটসঅ্যাপ ২৪/৭ এআই অটো-রিপ্লাই বট</option>
-                        <option value="high-performance-web">আল্ট্রা-ফাস্ট হাই-পারফরম্যান্স ওয়েব / স্টোরফ্রন্ট</option>
-                        <option value="courier-ecommerce">ই-কমার্স ও কুরিয়ার (স্টেডফাস্ট/পাঠাও) সিঙ্ক</option>
-                        <option value="smart-pos">স্মার্ট ক্লাউড পিওএস বিলিং ও ইনভেন্টরি সিস্টেম</option>
-                        <option value="crm-workflows">স্বয়ংক্রিয় সিআরএম ও ওয়ার্কফ্লো অটোমেশন</option>
-                        <option value="full-stack">সম্পূর্ণ ফুল-স্ট্যাক এন্টারপ্রাইজ রূপান্তর</option>
+                        <option value="whatsapp-automation" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">হোয়াটসঅ্যাপ ২৪/৭ এআই অটো-রিপ্লাই বট</option>
+                        <option value="high-performance-web" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">আল্ট্রা-ফাস্ট হাই-পারফরম্যান্স ওয়েব / স্টোরফ্রন্ট</option>
+                        <option value="courier-ecommerce" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">ই-কমার্স ও কুরিয়ার (স্টেডফাস্ট/পাঠাও) সিঙ্ক</option>
+                        <option value="smart-pos" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">স্মার্ট ক্লাউড পিওএস বিলিং ও ইনভেন্টরি সিস্টেম</option>
+                        <option value="crm-workflows" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">স্বয়ংক্রিয় সিআরএম ও ওয়ার্কফ্লো অটোমেশন</option>
+                        <option value="full-stack" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">সম্পূর্ণ ফুল-স্ট্যাক এন্টারপ্রাইজ রূপান্তর</option>
                       </>
                     ) : (
                       <>
-                        <option value="whatsapp-automation">WhatsApp 24/7 AI Auto-Reply Bot</option>
-                        <option value="high-performance-web">High-Performance Web / Storefront</option>
-                        <option value="courier-ecommerce">eCommerce & Courier (Steadfast/Pathao) Sync</option>
-                        <option value="smart-pos">Smart POS Cloud Billing System</option>
-                        <option value="crm-workflows">Autonomous CRM & Workflow Sync</option>
-                        <option value="full-stack">Complete Full-Stack Enterprise Transformation</option>
+                        <option value="whatsapp-automation" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">WhatsApp 24/7 AI Auto-Reply Bot</option>
+                        <option value="high-performance-web" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">High-Performance Web / Storefront</option>
+                        <option value="courier-ecommerce" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">eCommerce & Courier (Steadfast/Pathao) Sync</option>
+                        <option value="smart-pos" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">Smart POS Cloud Billing System</option>
+                        <option value="crm-workflows" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">Autonomous CRM & Workflow Sync</option>
+                        <option value="full-stack" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">Complete Full-Stack Enterprise Transformation</option>
                       </>
                     )}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 font-semibold">
                     {isBn ? 'দৈনিক অর্ডার বা মেসেজ সংখ্যা' : 'Current Daily Orders / Chats'}
                   </label>
                   <select
                     value={formData.monthlyVolume}
                     onChange={e => setFormData({ ...formData, monthlyVolume: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-[#111726] border border-white/10 text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF6B00] focus:ring-1 focus:ring-[#FF6B00] shadow-xs cursor-pointer transition-colors"
                   >
                     {isBn ? (
                       <>
-                        <option value="under-50">দৈনিক ৫০টির কম মেসেজ / অর্ডার</option>
-                        <option value="50-200">দৈনিক ৫০ – ২০০ মেসেজ / অর্ডার</option>
-                        <option value="200-500">দৈনিক ২০০ – ৫০০ মেসেজ / অর্ডার (হাই ভলিউম)</option>
-                        <option value="500+">দৈনিক ৫০০+ মেসেজ / অর্ডার (এন্টারপ্রাইজ স্কেল)</option>
+                        <option value="under-50" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">দৈনিক ৫০টির কম মেসেজ / অর্ডার</option>
+                        <option value="50-200" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">দৈনিক ৫০ – ২০০ মেসেজ / অর্ডার</option>
+                        <option value="200-500" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">দৈনিক ২০০ – ৫০০ মেসেজ / অর্ডার (হাই ভলিউম)</option>
+                        <option value="500+" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">দৈনিক ৫০০+ মেসেজ / অর্ডার (এন্টারপ্রাইজ স্কেল)</option>
                       </>
                     ) : (
                       <>
-                        <option value="under-50">Under 50 inquiries / day</option>
-                        <option value="50-200">50 – 200 inquiries / day</option>
-                        <option value="200-500">200 – 500 inquiries / day (High Volume)</option>
-                        <option value="500+">500+ inquiries / day (Enterprise Scale)</option>
+                        <option value="under-50" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">Under 50 inquiries / day</option>
+                        <option value="50-200" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">50 – 200 inquiries / day</option>
+                        <option value="200-500" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">200 – 500 inquiries / day (High Volume)</option>
+                        <option value="500+" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white py-1">500+ inquiries / day (Enterprise Scale)</option>
                       </>
                     )}
                   </select>
@@ -293,7 +293,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
                   {isBn ? 'নির্দিষ্ট প্রয়োজন বা বর্তমান সমস্যার বিবরণ' : 'Specific Needs or Current Pain Points'}
                 </label>
                 <textarea
@@ -301,7 +301,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                   placeholder={isBn ? 'যেমন: রাতে টিম ঘুমিয়ে থাকলে সেলস মিস হয়, কার্ট অ্যাবান্ডনমেন্ট ট্র্যাক করা যায় না...' : 'e.g. We lose sales when our team is asleep, and abandoned checkouts are not followed up...'}
                   value={formData.notes}
                   onChange={e => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                 ></textarea>
               </div>
 
@@ -325,8 +325,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
                 </button>
               </div>
 
-              <div className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 text-center flex items-center justify-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
                 <span>{isBn ? '১০০% গোপনীয়তা সুরক্ষিত • কোনো স্প্যাম নেই।' : 'Zero spam guarantee. Your details are strictly confidential.'}</span>
               </div>
             </form>
@@ -337,7 +337,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
         <div className="lg:col-span-5 space-y-6">
           
           {/* Fast-Track WhatsApp Card */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#0C1E19] to-[#081210] border border-emerald-500/30 shadow-2xl space-y-4">
+          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-950/80 to-slate-900 border border-emerald-500/30 shadow-2xl space-y-4">
             <div className="flex items-center gap-2 text-emerald-400 text-xs font-mono font-bold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span>{isBn ? 'সরাসরি সাভার হটলাইন' : 'DIRECT SAVAR HOTLINE'}</span>
@@ -365,62 +365,62 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenDemoModal, onNav
           </div>
 
           {/* Headquarters Location Card */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#0C101C] border border-white/10 space-y-4">
-            <div className="flex items-center gap-2 text-xs font-mono text-[#FFA149]">
+          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#0C101C] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+            <div className="flex items-center gap-2 text-xs font-mono text-[#D45500] dark:text-[#FFA149]">
               <MapPin className="w-4 h-4" />
               <span>{isBn ? 'হেডকোয়ার্টার' : 'HEADQUARTERS'}</span>
             </div>
 
-            <h3 className="text-xl font-bold text-white font-['Outfit',sans-serif]">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
               {isBn ? 'সাভার, ঢাকা ১২১৭' : 'Savar, Dhaka 1217'}
             </h3>
 
-            <div className="space-y-3 text-xs text-slate-300">
+            <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
               <div className="flex items-start gap-2.5">
                 <Building className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>{isBn ? 'হাই-টেক এন্টারপ্রাইজ বিডি লিঃ, সাভার, ঢাকা ১২১৭, বাংলাদেশ' : 'High-Tech Enterprise BD Ltd., Savar, Dhaka 1217, Bangladesh'}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-slate-400 shrink-0" />
-                <span className="font-mono text-white font-semibold">{COMPANY_INFO.phoneIntl}</span>
+                <span className="font-mono text-slate-900 dark:text-white font-semibold">{COMPANY_INFO.phoneIntl}</span>
               </div>
               <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
-                <a href={`mailto:${COMPANY_INFO.email}`} className="text-white hover:underline transition-colors">
+                <Mail className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                <a href={`mailto:${COMPANY_INFO.email}`} className="text-slate-900 dark:text-white hover:underline transition-colors">
                   {COMPANY_INFO.email}
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
-                <Globe className="w-4 h-4 text-[#FFA149] shrink-0" />
+                <Globe className="w-4 h-4 text-[#D45500] dark:text-[#FFA149] shrink-0" />
                 <a 
                   href={`https://${COMPANY_INFO.website}`} 
                   target="_blank" 
                   rel="noopener noreferrer" 
-                  className="text-white font-mono hover:underline transition-colors"
+                  className="text-slate-900 dark:text-white font-mono hover:underline transition-colors"
                 >
                   {COMPANY_INFO.website}
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="text-emerald-400 font-semibold">{isBn ? '২৪/৭ সবসময় খোলা • টেকনিক্যাল সাপোর্ট' : '24/7 Always Open • Technical Support'}</span>
+                <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{isBn ? '২৪/৭ সবসময় খোলা • টেকনিক্যাল সাপোর্ট' : '24/7 Always Open • Technical Support'}</span>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+            <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>{isBn ? 'টাইমজোন: GMT+6 (বাংলাদেশ মান সময়)' : 'Timezone: GMT+6 (BST)'}</span>
-              <span className="text-emerald-400 font-mono">{isBn ? '● সার্বক্ষণিক সক্রিয়' : '● Operational'}</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-mono">{isBn ? '● সার্বক্ষণিক সক্রিয়' : '● Operational'}</span>
             </div>
           </div>
 
           {/* Social Proof Link */}
-          <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 text-xs">
-            <span className="text-slate-300">{isBn ? 'ফেসবুকে ৩,৪০০+ ব্যবসায়ী ও উদ্যোক্তা আমাদের সাথে আছেন' : 'Followed by 3,400+ leaders on Facebook'}</span>
+          <div className="p-4 rounded-2xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-xs flex items-center justify-between gap-3 text-xs">
+            <span className="text-slate-700 dark:text-slate-300">{isBn ? 'ফেসবুকে ৩,৪০০+ ব্যবসায়ী ও উদ্যোক্তা আমাদের সাথে আছেন' : 'Followed by 3,400+ leaders on Facebook'}</span>
             <a
               href={COMPANY_INFO.facebookUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#FFA149] font-bold hover:underline flex items-center gap-1"
+              className="text-[#D45500] dark:text-[#FFA149] font-bold hover:underline flex items-center gap-1"
             >
               <span>{isBn ? 'পেজ দেখুন' : 'View Page'}</span>
               <ArrowRight className="w-3.5 h-3.5" />

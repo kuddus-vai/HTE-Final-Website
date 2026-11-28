@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { PageId } from '../types';
 import { NfcUser, NfcProfile, NfcProductType } from '../types/nfc';
-import { nfcService } from '../services/nfcService';
+import { nfcService, sanitizeCardUid } from '../services/nfcService';
 import { supabaseStorage } from '../services/supabaseClient';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -72,18 +72,18 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
   const [bindResult, setBindResult] = useState<{ success: boolean; message: string } | null>(null);
   const [createdProfile, setCreatedProfile] = useState<NfcProfile | null>(null);
 
-  // Step 4: Universal packaging QR preview
+  // Step 4: Universal packaging QR preview & card-specific unique dynamic QR
   const [packagingQrUrl, setPackagingQrUrl] = useState('');
+  const [boundCardQrUrl, setBoundCardQrUrl] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Parse ?claim= on mount
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const claim = params.get('claim');
+    const claim = sanitizeCardUid(params.get('claim') || '');
     if (claim) {
-      const clean = claim.trim().toUpperCase();
-      setClaimCardUid(clean);
-      setManualCardUid(clean);
+      setClaimCardUid(claim);
+      setManualCardUid(claim);
     }
 
     // Generate Universal Packaging QR for documentation / test preview
@@ -111,39 +111,52 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
     }
   }, [fullName]);
 
-  // Auth submission handler
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  // Real auth submission handler (Supabase Auth + bcrypt preview fallback)
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setAuthError('Please provide your email address and password.');
       return;
     }
 
     setAuthLoading(true);
-
-    setTimeout(() => {
-      const user: NfcUser = {
-        id: `usr-${Date.now()}`,
-        email: email.trim().toLowerCase(),
-        full_name: fullName.trim() || email.split('@')[0],
-        role: 'user',
-        created_at: new Date().toISOString()
-      };
-
-      nfcService.setCurrentUser(user);
-      setCurrentUser(user);
-      setAuthLoading(false);
-      if (onLoginSuccess) onLoginSuccess(user);
-
-      // If user came with ?claim, move directly to step 3; else step 2
-      if (claimCardUid) {
-        setStep(3);
+    try {
+      if (authMode === 'register') {
+        const res = await nfcService.registerUser({
+          fullName: fullName.trim() || email.split('@')[0],
+          email,
+          password,
+        });
+        if (!res.success || !res.user) {
+          setAuthError(res.message);
+          return;
+        }
+        if (res.needsEmailConfirm) {
+          setAuthError(res.message);
+          setAuthMode('login');
+          return;
+        }
+        setCurrentUser(res.user);
+        if (onLoginSuccess) onLoginSuccess(res.user);
+        setStep(claimCardUid ? 3 : 2);
       } else {
-        setStep(2);
+        const res = await nfcService.authenticateUser(email, password);
+        if (!res.success || !res.user) {
+          setAuthError(res.message);
+          return;
+        }
+        setCurrentUser(res.user);
+        setFullName(res.user.full_name || fullName);
+        if (onLoginSuccess) onLoginSuccess(res.user);
+        setStep(claimCardUid ? 3 : 2);
       }
-    }, 400);
+    } catch (err: any) {
+      setAuthError(err?.message || 'Authentication failed. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   // Avatar upload
@@ -267,6 +280,17 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       setIsBinding(false);
 
       if (res.success) {
+        try {
+          const dynamicUrl = nfcService.getDynamicCardUrl(targetUid);
+          const cardQr = await QRCode.toDataURL(dynamicUrl, {
+            width: 360,
+            margin: 2,
+            color: { dark: '#000000', light: '#ffffff' }
+          });
+          setBoundCardQrUrl(cardQr);
+        } catch (qrErr) {
+          console.warn('Dynamic card QR generation failed:', qrErr);
+        }
         setBindResult({ success: true, message: res.message });
         setStep(4);
       } else {
@@ -315,34 +339,34 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
           <span>UNIVERSAL PACKAGING ONBOARDING PORTAL</span>
         </Badge>
         
-        <h1 className="text-3xl sm:text-4xl font-black text-white font-['Outfit',sans-serif]">
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
           High-Tech Enterprise NFC Activation
         </h1>
         
-        <p className="text-sm text-slate-400 max-w-xl mx-auto">
+        <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
           No custom paperwork needed. Complete this 3-step setup to permanently lock your blank NFC smart card to your profile.
         </p>
 
         {/* 3-Step Wizard Indicator */}
         <div className="flex items-center justify-center gap-2 sm:gap-4 pt-4 max-w-md mx-auto">
-          <div className={`flex items-center gap-1.5 text-xs font-bold ${step >= 1 ? 'text-[#FF8A33]' : 'text-slate-500'}`}>
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 1 ? 'bg-[#FF6B00] text-white font-bold' : 'bg-white/10 text-slate-400'}`}>
+          <div className={`flex items-center gap-1.5 text-xs font-bold ${step >= 1 ? 'text-[#FF8A33]' : 'text-slate-400'}`}>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 1 ? 'bg-[#FF6B00] text-white font-bold' : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'}`}>
               1
             </span>
             <span className="hidden sm:inline">Account</span>
           </div>
-          <div className={`h-0.5 w-8 sm:w-12 ${step >= 2 ? 'bg-[#FF6B00]' : 'bg-white/10'}`} />
+          <div className={`h-0.5 w-8 sm:w-12 ${step >= 2 ? 'bg-[#FF6B00]' : 'bg-slate-200 dark:bg-white/10'}`} />
           
-          <div className={`flex items-center gap-1.5 text-xs font-bold ${step >= 2 ? 'text-[#FF8A33]' : 'text-slate-500'}`}>
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 2 ? 'bg-[#FF6B00] text-white font-bold' : 'bg-white/10 text-slate-400'}`}>
+          <div className={`flex items-center gap-1.5 text-xs font-bold ${step >= 2 ? 'text-[#FF8A33]' : 'text-slate-400'}`}>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 2 ? 'bg-[#FF6B00] text-white font-bold' : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'}`}>
               2
             </span>
             <span className="hidden sm:inline">Profile</span>
           </div>
-          <div className={`h-0.5 w-8 sm:w-12 ${step >= 3 ? 'bg-[#FF6B00]' : 'bg-white/10'}`} />
+          <div className={`h-0.5 w-8 sm:w-12 ${step >= 3 ? 'bg-[#FF6B00]' : 'bg-slate-200 dark:bg-white/10'}`} />
           
-          <div className={`flex items-center gap-1.5 text-xs font-bold ${step >= 3 ? 'text-[#FF8A33]' : 'text-slate-500'}`}>
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 3 ? 'bg-[#FF6B00] text-white font-bold' : 'bg-white/10 text-slate-400'}`}>
+          <div className={`flex items-center gap-1.5 text-xs font-bold ${step >= 3 ? 'text-[#FF8A33]' : 'text-slate-400'}`}>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 3 ? 'bg-[#FF6B00] text-white font-bold' : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'}`}>
               3
             </span>
             <span className="hidden sm:inline">Bind Card</span>
@@ -354,10 +378,10 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       {claimCardUid && step < 4 && (
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4 max-w-xl mx-auto">
           <div className="flex items-center gap-3">
-            <Radio className="w-5 h-5 text-amber-400 animate-pulse" />
+            <Radio className="w-5 h-5 text-amber-500 animate-pulse" />
             <div>
-              <p className="text-xs font-bold text-amber-300">Physical Card Tap Detected!</p>
-              <p className="text-[11px] text-slate-300 font-mono">Serial: {claimCardUid}</p>
+              <p className="text-xs font-bold text-amber-700 dark:text-amber-300">Physical Card Tap Detected!</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">Serial: {claimCardUid}</p>
             </div>
           </div>
           <Badge variant="amber" className="text-[10px] font-mono">Ready to Bind</Badge>
@@ -368,16 +392,16 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       {step === 1 && (
         <div className="max-w-md mx-auto space-y-6">
           <Card glow className="p-6 sm:p-8 space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h2 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 {authMode === 'register' ? 'Create Merchant Account' : 'Sign In to Existing Account'}
               </h2>
-              <div className="flex items-center gap-1 bg-white/[0.04] p-1 rounded-lg border border-white/10">
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/[0.04] p-1 rounded-lg border border-slate-200 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setAuthMode('register')}
                   className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-all ${
-                    authMode === 'register' ? 'bg-[#FF6B00] text-white shadow' : 'text-slate-400 hover:text-white'
+                    authMode === 'register' ? 'bg-[#FF6B00] text-white shadow' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   Register
@@ -386,7 +410,7 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
                   type="button"
                   onClick={() => setAuthMode('login')}
                   className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-all ${
-                    authMode === 'login' ? 'bg-[#FF6B00] text-white shadow' : 'text-slate-400 hover:text-white'
+                    authMode === 'login' ? 'bg-[#FF6B00] text-white shadow' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   Sign In
@@ -395,7 +419,7 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
             </div>
 
             {authError && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-300">
                 {authError}
               </div>
             )}
@@ -403,47 +427,47 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
             <form onSubmit={handleAuthSubmit} className="space-y-4">
               {authMode === 'register' && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">Full Name</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
                   <div className="relative">
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                       type="text"
                       placeholder="e.g. Avi Mistry"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">Email Address</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Email Address</label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="email"
                     placeholder="you@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">Password</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="password"
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
                 <p className="text-[10px] text-slate-500">
@@ -478,12 +502,12 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
           {/* Form Column */}
           <div className="lg:col-span-7 space-y-6">
             <Card glow className="p-6 sm:p-8 space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
                 <div>
-                  <h2 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                     Step 2: Customize Digital Profile
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     This information appears instantly when anyone taps your physical NFC card.
                   </p>
                 </div>
@@ -496,7 +520,7 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
                 
                 {/* Form factor selector */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">NFC Hardware Product Type</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">NFC Hardware Product Type</label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[
                       { id: 'business_card', label: 'Business Card' },
@@ -508,10 +532,10 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
                         key={item.id}
                         type="button"
                         onClick={() => setProfileProductType(item.id as NfcProductType)}
-                        className={`p-2 rounded-xl border text-xs font-semibold text-left transition-all ${
+                        className={`p-2.5 rounded-xl border text-xs font-semibold text-left transition-all cursor-pointer ${
                           profileProductType === item.id 
-                            ? 'bg-[#FF6B00]/20 border-[#FF6B00] text-white shadow' 
-                            : 'bg-white/[0.02] border-white/10 text-slate-400 hover:border-white/20'
+                            ? 'bg-[#FF6B00]/15 border-[#FF6B00] text-[#D45500] dark:text-white shadow-sm' 
+                            : 'bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-white/20'
                         }`}
                       >
                         {item.label}
@@ -522,16 +546,16 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
 
                 {/* Avatar uploader */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">Profile Photo / Logo</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Profile Photo / Logo</label>
                   <div className="flex items-center gap-4">
                     <img 
                       src={avatarUrl} 
                       alt="Avatar" 
-                      className="w-16 h-16 rounded-2xl object-cover border-2 border-white/10" 
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-slate-200 dark:border-white/10" 
                     />
                     <div className="space-y-1">
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-white hover:bg-white/[0.1] cursor-pointer">
-                        <Upload className="w-3.5 h-3.5 text-[#FF8A33]" />
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-white hover:bg-slate-200 dark:hover:bg-white/[0.1] cursor-pointer">
+                        <Upload className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF8A33]" />
                         <span>{isUploadingAvatar ? 'Uploading...' : 'Upload Image'}</span>
                         <input type="file" accept="image/*" onChange={handleAvatarFile} className="hidden" />
                       </label>
@@ -542,94 +566,94 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">Full Name</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
                     <input
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Avi Mistry"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs focus:outline-none focus:border-[#FF6B00]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">Job Title / Designation</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Job Title / Designation</label>
                     <input
                       type="text"
                       value={profileDesignation}
                       onChange={(e) => setProfileDesignation(e.target.value)}
                       placeholder="e.g. Managing Director"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs focus:outline-none focus:border-[#FF6B00]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">Company Name</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Company Name</label>
                     <input
                       type="text"
                       value={profileCompany}
                       onChange={(e) => setProfileCompany(e.target.value)}
                       placeholder="e.g. High-Tech Enterprise"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs focus:outline-none focus:border-[#FF6B00]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">Phone / WhatsApp Number</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Phone / WhatsApp Number</label>
                     <input
                       type="text"
                       value={profilePhone}
                       onChange={(e) => setProfilePhone(e.target.value)}
                       placeholder="+880 1996-921149"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#FF6B00]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">Website URL</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Website URL</label>
                   <input
                     type="url"
                     value={profileWebsite}
                     onChange={(e) => setProfileWebsite(e.target.value)}
                     placeholder="https://hightechenterprise.xyz"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">Personal / Brand Bio</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Personal / Brand Bio</label>
                   <textarea
                     rows={2}
                     value={profileBio}
                     onChange={(e) => setProfileBio(e.target.value)}
                     placeholder="Short description for visitors..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">Theme Accent Color</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Theme Accent Color</label>
                   <div className="flex items-center gap-3">
                     {['#FF6B00', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B'].map((color) => (
                       <button
                         key={color}
                         type="button"
                         onClick={() => setProfileTheme(color)}
-                        className={`w-8 h-8 rounded-full border-2 transition-transform ${
-                          profileTheme === color ? 'scale-110 border-white' : 'border-transparent hover:scale-105'
+                        className={`w-8 h-8 rounded-full border-2 transition-transform cursor-pointer ${
+                          profileTheme === color ? 'scale-110 border-slate-900 dark:border-white shadow-md' : 'border-transparent hover:scale-105'
                         }`}
                         style={{ backgroundColor: color }}
                       />
                     ))}
-                    <span className="text-xs font-mono text-slate-400 ml-2">{profileTheme}</span>
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 ml-2">{profileTheme}</span>
                   </div>
                 </div>
 
                 {/* Profile Slug / URL */}
-                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10 space-y-1">
-                  <span className="text-[11px] text-slate-400">Your Permanent Web Handle:</span>
-                  <div className="font-mono text-xs text-amber-300 break-all">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Your Permanent Web Handle:</span>
+                  <div className="font-mono text-xs text-[#D45500] dark:text-amber-300 font-semibold break-all">
                     https://hightechenterprise.xyz/{profileSlug}
                   </div>
                 </div>
@@ -640,7 +664,7 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
                     variant="outline"
                     size="sm"
                     onClick={() => setStep(1)}
-                    className="border-white/10 text-xs"
+                    className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                     <span>Back</span>
@@ -663,8 +687,8 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
 
           {/* Real-Time Mobile Profile Preview Column */}
           <div className="lg:col-span-5 sticky top-28">
-            <div className="text-center pb-2 text-xs font-mono text-slate-400 flex items-center justify-center gap-1.5">
-              <Eye className="w-3.5 h-3.5 text-[#FF8A33]" />
+            <div className="text-center pb-2 text-xs font-mono text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5">
+              <Eye className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF8A33]" />
               <span>Real-Time Live Device Preview</span>
             </div>
             <MobileProfilePreview profile={livePreviewProfile} />
@@ -677,12 +701,12 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       {step === 3 && (
         <div className="max-w-xl mx-auto space-y-6">
           <Card glow className="p-6 sm:p-8 space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div>
-                <h2 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                   Step 3: 1-Click Permanent Card Binding
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Lock your physical NFC hardware card to your new digital profile.
                 </p>
               </div>
@@ -692,22 +716,22 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
             </div>
 
             {/* Target Profile Summary */}
-            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 flex items-center gap-3">
               <img 
                 src={avatarUrl} 
                 alt="Avatar" 
-                className="w-12 h-12 rounded-xl object-cover border border-white/20" 
+                className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-white/20" 
               />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-white truncate">{fullName || 'Merchant Profile'}</p>
-                <p className="text-xs text-slate-400 truncate">{profileDesignation} • {profileCompany}</p>
-                <p className="text-[10px] font-mono text-amber-300">hightechenterprise.xyz/{profileSlug}</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{fullName || 'Merchant Profile'}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{profileDesignation} • {profileCompany}</p>
+                <p className="text-[10px] font-mono text-[#D45500] dark:text-amber-300">hightechenterprise.xyz/{profileSlug}</p>
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setStep(2)}
-                className="text-[10px] border-white/10 h-7"
+                className="text-[10px] border-slate-300 dark:border-white/10 h-7 text-slate-700 dark:text-slate-200"
               >
                 Edit
               </Button>
@@ -716,8 +740,8 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
             {bindResult && (
               <div className={`p-4 rounded-2xl text-xs ${
                 bindResult.success 
-                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300' 
-                  : 'bg-red-500/10 border border-red-500/30 text-red-300'
+                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300' 
+                  : 'bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300'
               }`}>
                 {bindResult.message}
               </div>
@@ -726,33 +750,33 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
             {/* Card UID Input / Detection */}
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>Card Serial UID</span>
                   <span className="text-[10px] text-slate-500 font-normal">
                     Printed on back of physical card (e.g. HTC-BLANK-1001)
                   </span>
                 </label>
                 <div className="relative">
-                  <CreditCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <CreditCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
                     placeholder="HTC-BLANK-1001"
                     value={manualCardUid}
                     onChange={(e) => setManualCardUid(e.target.value.toUpperCase())}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm font-mono uppercase tracking-wide placeholder:text-slate-500 focus:outline-none focus:border-[#FF6B00]"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm font-mono uppercase tracking-wide placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
               </div>
 
               {/* Explanatory Guidance */}
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
+              <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
                   <Radio className="w-4 h-4" />
                   <span>How Permanent Binding Works:</span>
                 </div>
-                <ul className="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                <ul className="text-[11px] text-slate-700 dark:text-slate-300 space-y-1 list-disc list-inside">
                   <li>Zero PIN needed: Since you are authenticated, this locks instantly to your profile.</li>
-                  <li>Worldwide instant redirect: Anyone tapping this card will view your live vCard profile.</li>
+                  <li>Pairs a unique Dynamic QR &amp; NFC antenna route pointing to <code className="font-mono">/{manualCardUid || 'HTC-UID'}</code>.</li>
                   <li>Edit anytime: Update phone number or social links at /dashboard without touching the card.</li>
                 </ul>
               </div>
@@ -778,33 +802,63 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       {step === 4 && (
         <div className="max-w-xl mx-auto space-y-6 text-center">
           <Card glow className="p-8 sm:p-10 space-y-6">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 dark:bg-emerald-500/20 border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-8 h-8" />
             </div>
 
             <div className="space-y-2">
               <Badge variant="success" className="mx-auto font-mono text-[10px]">
-                CARD PERMANENTLY BOUND & ACTIVE
+                CARD PERMANENTLY BOUND &amp; ACTIVE
               </Badge>
-              <h2 className="text-2xl sm:text-3xl font-black text-white font-['Outfit',sans-serif]">
-                Your NFC Card is Live!
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                Your NFC Card &amp; Dynamic QR are Live!
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300">
-                Card <span className="font-mono text-amber-300 font-bold">{manualCardUid}</span> is now permanently connected to <span className="text-white font-bold">{fullName}</span>.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                Card <span className="font-mono text-[#D45500] dark:text-amber-300 font-bold">{manualCardUid}</span> is now permanently connected to <span className="text-slate-900 dark:text-white font-bold">{fullName}</span>.
               </p>
             </div>
 
+            {/* Unique Dynamic QR Code paired with this NFC Hardware Unit */}
+            {boundCardQrUrl && (
+              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 flex flex-col items-center gap-3">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Unique Dynamic QR for {manualCardUid}
+                </span>
+                <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-lg">
+                  <img src={boundCardQrUrl} alt={`Dynamic QR for ${manualCardUid}`} className="w-40 h-40" />
+                </div>
+                <a
+                  href={boundCardQrUrl}
+                  download={`${manualCardUid}-dynamic-qr.png`}
+                  className="text-xs font-bold text-[#FF6B00] hover:underline"
+                >
+                  Download Card Dynamic QR (PNG) ↓
+                </a>
+              </div>
+            )}
+
             {/* Test Tap Simulator Box */}
-            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 text-left space-y-3">
-              <div className="text-xs font-bold text-slate-300 flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-left space-y-3">
+              <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                 <span>Public Card Resolution URL:</span>
-                <span className="text-emerald-400 text-[10px] font-mono">0.02s Ultra-fast CDN</span>
+                <span className="text-emerald-600 dark:text-emerald-400 text-[10px] font-mono">0.02s Ultra-fast CDN</span>
               </div>
-              <div className="p-3 rounded-xl bg-black/50 font-mono text-xs text-amber-300 break-all select-all border border-white/5">
-                https://hightechenterprise.xyz/{manualCardUid}
+              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-900 font-mono text-xs text-amber-300 break-all select-all border border-slate-700">
+                <span>https://hightechenterprise.xyz/{manualCardUid}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`https://hightechenterprise.xyz/${manualCardUid}`);
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2000);
+                  }}
+                  className="shrink-0 px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] cursor-pointer"
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : 'Copy'}
+                </button>
               </div>
-              <p className="text-[11px] text-slate-400">
-                When someone taps your card, it instantly resolves to your live profile. Tapping it again, anywhere in the world, will always load your updated contacts.
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                When someone taps your card or scans its unique dynamic QR, it instantly resolves to your live profile anywhere in the world.
               </p>
             </div>
 
@@ -827,7 +881,7 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
                 variant="outline"
                 size="md"
                 onClick={() => onNavigate('dashboard')}
-                className="border-white/10 text-xs font-bold"
+                className="border-slate-300 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-slate-200"
               >
                 <Building2 className="w-4 h-4 mr-1.5 text-[#FF8A33]" />
                 <span>Go to Dashboard</span>
@@ -838,29 +892,29 @@ export const SetupPage: React.FC<SetupPageProps> = ({ onNavigate, onLoginSuccess
       )}
 
       {/* Universal Packaging Specification Banner */}
-      <div className="p-6 rounded-3xl bg-white/[0.02] border border-white/10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div className="p-6 rounded-3xl bg-white/90 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 shadow-sm max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="space-y-1 text-center sm:text-left">
-          <Badge variant="outline" className="text-[10px] font-mono text-amber-400 border-amber-500/30">
+          <Badge variant="outline" className="text-[10px] font-mono text-amber-600 dark:text-amber-400 border-amber-500/30">
             FOR HTE HARDWARE LOGISTICS
           </Badge>
-          <h3 className="text-sm font-bold text-white">Universal Packaging QR Standard</h3>
-          <p className="text-xs text-slate-400 max-w-lg">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Universal Packaging QR Standard</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-lg">
             Print this single QR code on the back of all card sleeves. No customer names or unique slips required in shipments.
           </p>
         </div>
 
         {packagingQrUrl && (
           <div className="flex items-center gap-3">
-            <div className="p-1.5 bg-white rounded-xl shadow-lg">
+            <div className="p-1.5 bg-white rounded-xl border border-slate-200 shadow-lg">
               <img src={packagingQrUrl} alt="Setup QR" className="w-16 h-16" />
             </div>
             <div className="text-left">
-              <span className="text-[10px] font-mono text-slate-400 block">DESTINATION URL:</span>
-              <span className="text-xs font-mono text-amber-300 font-bold block">hightechenterprise.xyz/setup</span>
+              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 block">DESTINATION URL:</span>
+              <span className="text-xs font-mono text-[#D45500] dark:text-amber-300 font-bold block">hightechenterprise.xyz/setup</span>
               <a
                 href={packagingQrUrl}
                 download="hte-universal-packaging-qr.png"
-                className="text-[11px] text-[#FF8A33] hover:underline font-semibold block mt-1"
+                className="text-[11px] text-[#FF6B00] dark:text-[#FF8A33] hover:underline font-semibold block mt-1"
               >
                 Download Vector PNG ↓
               </a>

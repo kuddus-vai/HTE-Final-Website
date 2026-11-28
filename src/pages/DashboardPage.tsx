@@ -1,20 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { PageId } from '../types';
-import { NfcProfile, NfcCard, NfcUser, NfcProductType } from '../types/nfc';
-import { nfcService } from '../services/nfcService';
+import { NfcProfile, NfcCard, NfcUser, NfcProductType, NfcSocialLink } from '../types/nfc';
+import { getCardHostingInfo, nfcService } from '../services/nfcService';
 import { downloadVCard } from '../utils/vcard';
 import { DashboardWidget } from '../components/DashboardWidget';
 import { MobileProfilePreview } from '../components/MobileProfilePreview';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../components/ui/card';
+import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { 
   CreditCard, 
   QrCode as QrIcon, 
   BarChart3, 
-  Settings, 
   Plus, 
   Trash2, 
   Check, 
@@ -22,29 +20,27 @@ import {
   ExternalLink, 
   Sparkles, 
   User, 
-  Building2, 
-  Phone, 
-  Mail, 
   Globe, 
-  Share2, 
   Star, 
-  ShieldCheck, 
   Save, 
-  RefreshCw,
   LogOut,
   Smartphone,
   Eye,
   AlertCircle,
   Radio,
-  Upload,
   Zap,
-  HelpCircle,
   X,
   Loader2,
   Camera,
   CheckCircle2,
   CloudUpload,
-  Download
+  Download,
+  Link2,
+  Unlink,
+  Maximize2,
+  ShieldCheck,
+  Ban,
+  CalendarClock
 } from 'lucide-react';
 
 interface DashboardPageProps {
@@ -84,10 +80,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   // New link form
   const [newLinkTitle, setNewLinkTitle] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
-  const [newLinkPlatform, setNewLinkPlatform] = useState<any>('whatsapp');
+  const [newLinkPlatform, setNewLinkPlatform] = useState<NfcSocialLink['platform']>('whatsapp');
 
-  // QR Code preview
+  // Batch NFC + Unique Dynamic QR generator options
+  const [genProductType, setGenProductType] = useState<NfcProductType>('business_card');
+  const [genCount, setGenCount] = useState<number>(3);
+  const [batchStatusMsg, setBatchStatusMsg] = useState<string | null>(null);
+  const [cardQrMap, setCardQrMap] = useState<Record<string, string>>({});
+  const [copiedCardQrUid, setCopiedCardQrUid] = useState<string | null>(null);
+  const [previewQrCard, setPreviewQrCard] = useState<NfcCard | null>(null);
+
+  // QR Code Studio state
   const [qrCodeUrl, setQrCodeUrl] = useState('');
+  const [qrTargetMode, setQrTargetMode] = useState<'card' | 'profile'>('card');
+  const [selectedQrCardUid, setSelectedQrCardUid] = useState<string>('');
   const [universalPackagingQrUrl, setUniversalPackagingQrUrl] = useState('');
   const [copiedSetupUrl, setCopiedSetupUrl] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -118,15 +124,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   const [newProfSlug, setNewProfSlug] = useState('');
   const [newProfPhone, setNewProfPhone] = useState('');
 
-  // Initial load
+  // Initial load — strictly scoped to logged-in user's own profiles & bound cards
   useEffect(() => {
+    if (!currentUser) return;
     async function loadData() {
-      const profs = await nfcService.getProfiles();
+      const profs = await nfcService.getProfiles(currentUser!.id);
       setProfiles(profs);
       if (profs.length > 0) {
-        setActiveProfile(profs[0]);
+        setActiveProfile((prev) => (prev && profs.some((p) => p.id === prev.id) ? prev : profs[0]));
+      } else {
+        setActiveProfile(null);
       }
-      const cds = await nfcService.getCards();
+      const cds = await nfcService.getCards(currentUser!.id);
       setCards(cds);
     }
     loadData();
@@ -138,19 +147,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
       setCardUidInput(claimUid.trim().toUpperCase());
       setActiveTab('hardware');
     }
-  }, []);
+  }, [currentUser?.id]);
 
-  // Listen for real-time dynamic sync events
+  // Listen for real-time dynamic sync events (user-scoped)
   useEffect(() => {
+    if (!currentUser) return;
     const handleUpdate = () => {
-      nfcService.getProfiles().then(profs => {
+      nfcService.getProfiles(currentUser.id).then((profs) => {
         setProfiles(profs);
         if (activeProfile) {
-          const updatedActive = profs.find(p => p.id === activeProfile.id);
+          const updatedActive = profs.find((p) => p.id === activeProfile.id);
           if (updatedActive) setActiveProfile(updatedActive);
+        } else if (profs.length > 0) {
+          setActiveProfile(profs[0]);
         }
       });
-      nfcService.getCards().then(setCards);
+      nfcService.getCards(currentUser.id).then(setCards);
     };
 
     window.addEventListener('htc_nfc_update', handleUpdate);
@@ -160,21 +172,76 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
       window.removeEventListener('htc_nfc_update', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
     };
-  }, [activeProfile?.id]);
+  }, [activeProfile?.id, currentUser?.id]);
 
-  // Generate QR Code dynamically whenever the slug changes + Universal Packaging QR
+  // Generate Unique Dynamic QR Code for every NFC hardware card + active profile + Universal Packaging QR
   useEffect(() => {
-    if (activeProfile) {
-      const fullUrl = `https://hightechenterprise.xyz/${activeProfile.slug}`;
-      QRCode.toDataURL(fullUrl, { width: 360, margin: 2, color: { dark: '#000000', light: '#ffffff' } })
-        .then(setQrCodeUrl)
-        .catch(() => {});
+    let cancelled = false;
+
+    async function buildQrs() {
+      const targetUrl =
+        qrTargetMode === 'card' && selectedQrCardUid
+          ? nfcService.getDynamicCardUrl(selectedQrCardUid)
+          : activeProfile
+            ? `https://hightechenterprise.xyz/${activeProfile.slug}`
+            : 'https://hightechenterprise.xyz/setup';
+
+      try {
+        const mainQr = await QRCode.toDataURL(targetUrl, {
+          width: 400,
+          margin: 2,
+          color: { dark: '#000000', light: '#ffffff' }
+        });
+        if (!cancelled) setQrCodeUrl(mainQr);
+      } catch {}
+
+      try {
+        const pkgQr = await QRCode.toDataURL('https://hightechenterprise.xyz/setup', {
+          width: 360,
+          margin: 2,
+          color: { dark: '#000000', light: '#ffffff' }
+        });
+        if (!cancelled) setUniversalPackagingQrUrl(pkgQr);
+      } catch {}
+
+      if (cards.length > 0) {
+        const entries = await Promise.all(
+          cards.map(async (c) => {
+            try {
+              const dataUrl = await QRCode.toDataURL(nfcService.getDynamicCardUrl(c.card_uid), {
+                width: 320,
+                margin: 2,
+                color: { dark: '#000000', light: '#ffffff' }
+              });
+              return [c.card_uid, dataUrl] as const;
+            } catch {
+              return [c.card_uid, ''] as const;
+            }
+          })
+        );
+        if (!cancelled) {
+          const nextMap: Record<string, string> = {};
+          entries.forEach(([uid, url]) => {
+            if (url) nextMap[uid] = url;
+          });
+          setCardQrMap(nextMap);
+        }
+      }
     }
 
-    QRCode.toDataURL('https://hightechenterprise.xyz/setup', { width: 360, margin: 2, color: { dark: '#000000', light: '#ffffff' } })
-      .then(setUniversalPackagingQrUrl)
-      .catch(() => {});
-  }, [activeProfile?.slug]);
+    buildQrs();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProfile?.slug, cards, qrTargetMode, selectedQrCardUid]);
+
+  // Keep selectedQrCardUid populated cleanly
+  useEffect(() => {
+    if (!selectedQrCardUid && cards.length > 0) {
+      const preferred = cards.find(c => c.card_uid === activeProfile?.card_uid) || cards[0];
+      if (preferred) setSelectedQrCardUid(preferred.card_uid);
+    }
+  }, [cards, activeProfile?.card_uid, selectedQrCardUid]);
 
   const handleProfileFieldChange = (field: keyof NfcProfile, value: any) => {
     if (!activeProfile) return;
@@ -183,11 +250,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   };
 
   const handleSaveProfile = async () => {
-    if (!activeProfile) return;
+    if (!activeProfile || !currentUser) return;
     await nfcService.saveProfile(activeProfile);
     
-    // Refresh local list
-    const updatedProfiles = await nfcService.getProfiles();
+    const updatedProfiles = await nfcService.getProfiles(currentUser.id);
     setProfiles(updatedProfiles);
 
     setSaveSuccess(true);
@@ -196,7 +262,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
   const handleCreateProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newProfName.trim()) return;
+    if (!newProfName.trim() || !currentUser) return;
 
     const created = await nfcService.createProfile({
       full_name: newProfName,
@@ -207,12 +273,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
       phone: newProfPhone
     });
 
-    const updated = await nfcService.getProfiles();
+    const updated = await nfcService.getProfiles(currentUser.id);
     setProfiles(updated);
     setActiveProfile(created);
     setShowCreateModal(false);
 
-    // Reset form
     setNewProfName('');
     setNewProfCompany('');
     setNewProfDesignation('');
@@ -221,15 +286,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   };
 
   const handleDeleteProfile = async () => {
-    if (!activeProfile) return;
+    if (!activeProfile || !currentUser) return;
     if (profiles.length <= 1) {
-      alert('You must keep at least one active profile.');
+      setBatchStatusMsg('You must keep at least one active profile on your account.');
+      setTimeout(() => setBatchStatusMsg(null), 4000);
       return;
     }
-    if (!confirm(`Are you sure you want to delete profile "/${activeProfile.slug}"?`)) return;
 
     await nfcService.deleteProfile(activeProfile.id);
-    const updated = await nfcService.getProfiles();
+    const updated = await nfcService.getProfiles(currentUser.id);
     setProfiles(updated);
     if (updated.length > 0) setActiveProfile(updated[0]);
   };
@@ -264,21 +329,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
   const handleActivateCard = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeProfile || !cardUidInput || !pinInput) return;
+    if (!activeProfile || !cardUidInput || !pinInput || !currentUser) return;
     setActivationMsg(null);
 
     const res = await nfcService.activateCard(
       cardUidInput, 
       pinInput, 
       activeProfile.id, 
-      currentUser?.id || 'usr-1'
+      currentUser.id
     );
 
     if (res.success) {
       setActivationMsg({ type: 'success', text: res.message });
       setCardUidInput('');
       setPinInput('');
-      const updatedCards = await nfcService.getCards();
+      const updatedCards = await nfcService.getCards(currentUser.id);
       setCards(updatedCards);
       const updatedProfile = { ...activeProfile, card_uid: cardUidInput.trim().toUpperCase() };
       setActiveProfile(updatedProfile);
@@ -288,20 +353,55 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
     }
   };
 
-  const handleGenerateBatchCards = async () => {
-    if (!activeProfile) return;
-    await nfcService.generateBatchCards(3, activeProfile.product_type);
-    const cds = await nfcService.getCards();
-    setCards(cds);
+  const handleToggleSuspendOwnCard = async (card: NfcCard) => {
+    if (!currentUser) return;
+    const isCurrentlySuspended = card.status === 'suspended';
+    const res = await nfcService.setCardSuspended(
+      card.card_uid,
+      !isCurrentlySuspended,
+      !isCurrentlySuspended ? 'Paused by card owner via Client Portal' : undefined
+    );
+    if (res.success) {
+      const updatedCards = await nfcService.getCards(currentUser.id);
+      setCards(updatedCards);
+      setBatchStatusMsg(res.message);
+      setTimeout(() => setBatchStatusMsg(null), 5000);
+    }
+  };
+
+  const handleUnbindCard = async (cardUid: string, ownerId?: string) => {
+    if (!currentUser) return;
+    const uid = ownerId || currentUser.id;
+    const res = await nfcService.unbindCard(cardUid, uid);
+    if (res.success) {
+      const [updatedCards, updatedProfiles] = await Promise.all([
+        nfcService.getCards(currentUser.id),
+        nfcService.getProfiles(currentUser.id)
+      ]);
+      setCards(updatedCards);
+      setProfiles(updatedProfiles);
+      if (activeProfile && activeProfile.card_uid === cardUid) {
+        setActiveProfile({ ...activeProfile, card_uid: undefined });
+      }
+      setBatchStatusMsg(`Unbound ${cardUid}. Its unique Dynamic QR now points to setup/claim mode until reassigned.`);
+      setTimeout(() => setBatchStatusMsg(null), 5000);
+    }
+  };
+
+  const handleCopyCardDynamicUrl = (cardUid: string) => {
+    navigator.clipboard.writeText(nfcService.getDynamicCardUrl(cardUid));
+    setCopiedCardQrUid(cardUid);
+    setTimeout(() => setCopiedCardQrUid(null), 2000);
   };
 
   const handlePreassignCard = async (cardUid: string, profileId: string) => {
-    const res = await nfcService.bindCardPermanently(cardUid, profileId, currentUser?.id || 'usr-1');
+    if (!currentUser) return;
+    const res = await nfcService.bindCardPermanently(cardUid, profileId, currentUser.id);
     if (res.success) {
       setPreassignSuccess(res.message);
-      const updatedCards = await nfcService.getCards();
+      const updatedCards = await nfcService.getCards(currentUser.id);
       setCards(updatedCards);
-      const updatedProfiles = await nfcService.getProfiles();
+      const updatedProfiles = await nfcService.getProfiles(currentUser.id);
       setProfiles(updatedProfiles);
       if (activeProfile && activeProfile.id === profileId) {
         setActiveProfile({ ...activeProfile, card_uid: cardUid });
@@ -320,10 +420,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   };
 
   const handleSimulateTap = async () => {
-    if (!activeProfile) return;
+    if (!activeProfile || !currentUser) return;
     setIsSimulatingTap(true);
     await nfcService.recordScan(activeProfile.slug, 'mobile');
-    const updated = await nfcService.getProfiles();
+    const updated = await nfcService.getProfiles(currentUser.id);
     const curr = updated.find(p => p.id === activeProfile.id);
     if (curr) setActiveProfile(curr);
     setProfiles(updated);
@@ -414,7 +514,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
   if (!currentUser) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <p className="text-slate-400">Please sign in to access your NFC Dashboard.</p>
+        <p className="text-slate-600 dark:text-slate-400">Please sign in to access your NFC Dashboard.</p>
         <Button variant="default" onClick={() => onNavigate('login')}>
           Sign In
         </Button>
@@ -426,35 +526,46 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
       {/* Top Banner / Account Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-[#090D18]/90 border border-white/10 backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-[#090D18]/90 border border-slate-200 dark:border-white/10 shadow-sm backdrop-blur-xl">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#FF6B00] to-amber-500 p-0.5 shadow-xl">
-            <div className="w-full h-full rounded-[14px] bg-[#07090E] flex items-center justify-center text-[#FF8A33]">
+            <div className="w-full h-full rounded-[14px] bg-orange-50 dark:bg-[#07090E] flex items-center justify-center text-[#FF8A33]">
               <CreditCard className="w-7 h-7" />
             </div>
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-white font-['Outfit',sans-serif]">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                 NFC Smart Platform Manager
               </h1>
               <Badge variant="success" className="text-[10px] font-mono">
                 LIVE DYNAMIC SYNC
               </Badge>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Merchant Account: <span className="text-slate-200 font-semibold">{currentUser.full_name}</span> ({currentUser.email})
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Merchant Account: <span className="text-slate-800 dark:text-slate-200 font-semibold">{currentUser.full_name}</span> ({currentUser.email})
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {currentUser.role === 'admin' && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => onNavigate('admin')}
+              className="text-xs font-bold shadow-md shadow-[#FF6B00]/20"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+              <span>Admin Console (/admin)</span>
+            </Button>
+          )}
           {activeProfile && (
             <a
               href={`/${activeProfile.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="py-2 px-4 rounded-xl text-xs font-bold text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 inline-flex items-center gap-1.5 transition-colors"
+              className="py-2 px-4 rounded-xl text-xs font-bold text-slate-800 dark:text-white bg-slate-100 dark:bg-white/[0.05] hover:bg-slate-200 dark:hover:bg-white/[0.1] border border-slate-200 dark:border-white/10 inline-flex items-center gap-1.5 transition-colors shadow-xs"
             >
               <Eye className="w-3.5 h-3.5 text-[#FFA149]" />
               <span>Preview Card (/{activeProfile.slug})</span>
@@ -465,7 +576,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
             variant="outline"
             size="sm"
             onClick={onLogout}
-            className="border-white/10 text-xs"
+            className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
           >
             <LogOut className="w-3.5 h-3.5 mr-1" />
             <span>Sign Out</span>
@@ -476,7 +587,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
       {/* Main Profile Switcher & Dynamic Profile Creator */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
             Your Dynamic Profiles ({profiles.length})
           </div>
           <Button
@@ -490,46 +601,61 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-          {profiles.map((p) => {
-            const isSelected = activeProfile?.id === p.id;
-            return (
-              <button
-                key={p.id}
-                onClick={() => setActiveProfile(p)}
-                className={`p-4 rounded-2xl text-left transition-all border cursor-pointer relative overflow-hidden group ${
-                  isSelected
-                    ? 'bg-[#FF6B00]/15 border-[#FF6B00]/60 shadow-lg shadow-[#FF6B00]/15'
-                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-mono uppercase font-bold text-[#FFA149]">
-                    {p.product_type.replace('_', ' ')}
-                  </span>
-                  <span className="text-xs font-mono text-emerald-400 font-bold">
-                    {p.total_scans} scans
-                  </span>
-                </div>
-                <div className="font-bold text-white text-sm truncate">{p.full_name}</div>
-                <div className="text-xs text-slate-400 font-mono truncate">/{p.slug}</div>
-              </button>
-            );
-          })}
-        </div>
+        {profiles.length === 0 ? (
+          <div className="p-8 rounded-2xl bg-white dark:bg-white/[0.02] border border-dashed border-slate-300 dark:border-white/15 text-center space-y-3">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              You don&apos;t have a digital NFC profile yet
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Create your first digital business card, Google Review stand, or Smart Ring profile to link with your physical NFC hardware.
+            </p>
+            <Button variant="default" size="sm" onClick={() => setShowCreateModal(true)}>
+              <Plus className="w-4 h-4 mr-1" />
+              Create My First Profile
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            {profiles.map((p) => {
+              const isSelected = activeProfile?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => setActiveProfile(p)}
+                  className={`p-4 rounded-2xl text-left transition-all border cursor-pointer relative overflow-hidden group ${
+                    isSelected
+                      ? 'bg-orange-50/90 dark:bg-[#FF6B00]/15 border-[#FF6B00] shadow-md shadow-orange-500/10'
+                      : 'bg-white dark:bg-white/[0.03] border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/[0.06] shadow-xs'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] font-mono uppercase font-bold text-[#D45500] dark:text-[#FFA149]">
+                      {p.product_type.replace('_', ' ')}
+                    </span>
+                    <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                      {p.total_scans} scans
+                    </span>
+                  </div>
+                  <div className="font-bold text-slate-900 dark:text-white text-sm truncate">{p.full_name}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">/{p.slug}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {activeProfile && (
         <div className="space-y-6">
           
           {/* Dashboard Navigation Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-white/10">
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-white/10">
             <button
               onClick={() => setActiveTab('profile')}
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'profile'
                   ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
               <User className="w-4 h-4" />
@@ -541,7 +667,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'links'
                   ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
               <Globe className="w-4 h-4" />
@@ -553,7 +679,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'hardware'
                   ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
               <CreditCard className="w-4 h-4" />
@@ -565,7 +691,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'qr'
                   ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
               <QrIcon className="w-4 h-4" />
@@ -577,7 +703,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === 'analytics'
                   ? 'bg-[#FF6B00] text-white shadow-lg shadow-[#FF6B00]/25'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
               <BarChart3 className="w-4 h-4" />
@@ -590,8 +716,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               <div className="lg:col-span-2 space-y-6">
                 <Card glow className="p-6 sm:p-8 space-y-5">
-                  <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                    <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                       Live Card Profile Details
                     </h3>
                     <div className="flex items-center gap-2">
@@ -602,7 +728,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                         <button
                           type="button"
                           onClick={handleDeleteProfile}
-                          className="text-xs text-red-400 hover:text-red-300 p-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
+                          className="text-xs text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 p-1.5 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
                           title="Delete this profile"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -613,87 +739,87 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Product Lineup</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Product Lineup</label>
                       <select
                         value={activeProfile.product_type}
                         onChange={(e) => handleProfileFieldChange('product_type', e.target.value as NfcProductType)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-[#FF6B00] cursor-pointer"
                       >
-                        <option value="business_card">NFC Business Card</option>
-                        <option value="google_review">NFC Google Review Stand</option>
-                        <option value="social_share">NFC Social Share Card</option>
-                        <option value="smart_ring">NFC Smart Ring & Tag</option>
+                        <option value="business_card" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Business Card</option>
+                        <option value="google_review" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Google Review Stand</option>
+                        <option value="social_share" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Social Share Card</option>
+                        <option value="smart_ring" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Smart Ring &amp; Tag</option>
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Custom URL Slug</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Custom URL Slug</label>
                       <input
                         type="text"
                         value={activeProfile.slug}
                         onChange={(e) => handleProfileFieldChange('slug', e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm font-mono focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm font-mono focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Full Name / Display Title</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name / Display Title</label>
                       <input
                         type="text"
                         value={activeProfile.full_name}
                         onChange={(e) => handleProfileFieldChange('full_name', e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Professional Designation</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Professional Designation</label>
                       <input
                         type="text"
                         value={activeProfile.designation}
                         onChange={(e) => handleProfileFieldChange('designation', e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Company / Brand Name</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Company / Brand Name</label>
                       <input
                         type="text"
                         value={activeProfile.company_name}
                         onChange={(e) => handleProfileFieldChange('company_name', e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Direct Phone Number</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Direct Phone Number</label>
                       <input
                         type="text"
                         value={activeProfile.phone}
                         onChange={(e) => handleProfileFieldChange('phone', e.target.value)}
                         placeholder="+8801996921149"
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm font-mono focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Official Email</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Official Email</label>
                       <input
                         type="email"
                         value={activeProfile.email}
                         onChange={(e) => handleProfileFieldChange('email', e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-300">Website URL</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Website URL</label>
                       <input
                         type="url"
                         value={activeProfile.website}
                         onChange={(e) => handleProfileFieldChange('website', e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
                   </div>
@@ -701,8 +827,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   {/* Google Review Stand Direct Deeplink */}
                   {activeProfile.product_type === 'google_review' && (
                     <div className="space-y-1.5 pt-2">
-                      <label className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                        <Star className="w-3.5 h-3.5 fill-emerald-400" />
+                      <label className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <Star className="w-3.5 h-3.5 fill-emerald-500 text-emerald-500" />
                         <span>Google My Business Review Link (Customers redirected here on tap)</span>
                       </label>
                       <input
@@ -710,34 +836,34 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                         value={activeProfile.google_review_url || ''}
                         onChange={(e) => handleProfileFieldChange('google_review_url', e.target.value)}
                         placeholder="https://g.page/r/your-business/review"
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-emerald-500/40 text-white text-sm focus:outline-none focus:border-emerald-400"
+                        className="w-full px-4 py-2.5 rounded-xl bg-emerald-50/50 dark:bg-white/[0.04] border border-emerald-500/40 text-slate-900 dark:text-white text-sm placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">Short Bio / Description</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Short Bio / Description</label>
                     <textarea
                       rows={3}
                       value={activeProfile.bio}
                       onChange={(e) => handleProfileFieldChange('bio', e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FF6B00]"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
 
                   {/* Theme Accent Color Picker */}
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-slate-300">Profile Theme Accent</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Profile Theme Accent</label>
                     <div className="flex flex-wrap gap-2.5">
                       {THEME_COLORS.map(tc => (
                         <button
                           key={tc.color}
                           type="button"
                           onClick={() => handleProfileFieldChange('theme_color', tc.color)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                             activeProfile.theme_color === tc.color 
-                              ? 'border-white bg-white/10 text-white shadow-sm' 
-                              : 'border-white/10 text-slate-400 hover:text-white'
+                              ? 'border-[#FF6B00] bg-orange-50 dark:bg-white/10 text-slate-900 dark:text-white shadow-sm' 
+                              : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-transparent'
                           }`}
                         >
                           <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: tc.color }} />
@@ -748,25 +874,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   </div>
 
                   {/* Avatar Image Personalization (Supabase Storage) */}
-                  <div className="space-y-4 p-4 rounded-2xl bg-white/[0.02] border border-white/10">
+                  <div className="space-y-4 p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
                     <div className="flex items-center justify-between">
                       <div>
-                        <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <label className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                           <Camera className="w-4 h-4 text-[#FF6B00]" />
-                          <span>Profile Avatar & Hardware Branding</span>
+                          <span>Profile Avatar &amp; Hardware Branding</span>
                         </label>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                           Displayed when someone taps your physical NFC card or scans your QR stand.
                         </p>
                       </div>
-                      <Badge variant="outline" className="text-[10px] border-white/10 font-mono text-slate-400">
+                      <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-white/10 font-mono text-slate-500 dark:text-slate-400">
                         Supabase Storage
                       </Badge>
                     </div>
 
                     {/* Avatar Upload Controller */}
                     <div className="flex flex-col sm:flex-row items-center gap-4">
-                      {/* Live Avatar Preview with Camera Glow */}
                       <div className="relative group shrink-0">
                         <div 
                           className="w-20 h-20 rounded-2xl p-0.5 shadow-xl transition-transform group-hover:scale-105"
@@ -775,15 +900,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                           <img
                             src={activeProfile.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80'}
                             alt={activeProfile.full_name}
-                            className="w-full h-full rounded-[14px] object-cover bg-slate-900"
+                            className="w-full h-full rounded-[14px] object-cover bg-slate-200 dark:bg-slate-900"
                             onError={(e) => {
-                              // Fallback on broken image URL
                               (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80';
                             }}
                           />
                         </div>
 
-                        {/* Loading spinner overlay */}
                         {isUploadingAvatar && (
                           <div className="absolute inset-0 bg-black/70 rounded-2xl flex flex-col items-center justify-center gap-1 text-white backdrop-blur-xs">
                             <Loader2 className="w-5 h-5 animate-spin text-[#FF6B00]" />
@@ -792,13 +915,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                         )}
                       </div>
 
-                      {/* Action Buttons & Constraints */}
                       <div className="flex-1 space-y-2 text-center sm:text-left w-full">
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                           <label 
                             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all shadow-md ${
                               isUploadingAvatar 
-                                ? 'bg-white/10 text-slate-400 cursor-not-allowed' 
+                                ? 'bg-slate-200 dark:bg-white/10 text-slate-400 cursor-not-allowed' 
                                 : 'bg-[#FF6B00] hover:bg-[#FF8A33] text-white active:scale-95 shadow-[#FF6B00]/20'
                             }`}
                           >
@@ -826,40 +948,39 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                             <button
                               type="button"
                               onClick={() => handleProfileFieldChange('avatar_url', AVATAR_PRESETS[0].url)}
-                              className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-400 hover:text-white text-xs transition-colors"
+                              className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs transition-colors cursor-pointer"
                             >
                               Reset
                             </button>
                           )}
                         </div>
 
-                        <p className="text-[11px] text-slate-400 font-mono">
-                          Format: PNG, JPG, WEBP • Max size: 5 MB • Hosted in <span className="text-[#FF8A33]">avatars</span> bucket
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          Format: PNG, JPG, WEBP • Max size: 5 MB • Hosted in <span className="text-[#D45500] dark:text-[#FF8A33]">avatars</span> bucket
                         </p>
 
-                        {/* Status / Feedback Banner */}
                         {avatarUploadMsg && (
                           <div 
                             className={`flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium border animate-fadeIn ${
                               avatarUploadMsg.type === 'success' 
-                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' 
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' 
                                 : avatarUploadMsg.type === 'error'
-                                ? 'bg-red-500/10 border-red-500/30 text-red-300'
-                                : 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+                                ? 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                                : 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300'
                             }`}
                           >
                             {avatarUploadMsg.type === 'success' ? (
-                              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+                              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
                             ) : avatarUploadMsg.type === 'error' ? (
-                              <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+                              <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
                             ) : (
-                              <Sparkles className="w-4 h-4 shrink-0 text-blue-400 mt-0.5" />
+                              <Sparkles className="w-4 h-4 shrink-0 text-blue-500 mt-0.5" />
                             )}
                             <span className="flex-1">{avatarUploadMsg.text}</span>
                             <button
                               type="button"
                               onClick={() => setAvatarUploadMsg(null)}
-                              className="text-slate-400 hover:text-white"
+                              className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -869,8 +990,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                     </div>
 
                     {/* Presets & URL Fallback */}
-                    <div className="pt-2 border-t border-white/5 space-y-2">
-                      <span className="text-[11px] font-semibold text-slate-400">Quick Persona Presets:</span>
+                    <div className="pt-2 border-t border-slate-200 dark:border-white/5 space-y-2">
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Quick Persona Presets:</span>
                       <div className="flex flex-wrap items-center gap-2">
                         {AVATAR_PRESETS.map(preset => (
                           <button
@@ -884,10 +1005,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                                 isRemote: false
                               });
                             }}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all text-xs ${
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all text-xs cursor-pointer ${
                               activeProfile.avatar_url === preset.url 
-                                ? 'border-[#FF6B00] bg-[#FF6B00]/15 text-white font-medium shadow-sm' 
-                                : 'border-white/10 text-slate-400 hover:text-white bg-white/[0.02]'
+                                ? 'border-[#FF6B00] bg-orange-50 dark:bg-[#FF6B00]/15 text-slate-900 dark:text-white font-semibold shadow-sm' 
+                                : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-white/[0.02]'
                             }`}
                           >
                             <img src={preset.url} alt={preset.label} className="w-5 h-5 rounded-lg object-cover" />
@@ -902,13 +1023,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                           value={activeProfile.avatar_url}
                           onChange={(e) => handleProfileFieldChange('avatar_url', e.target.value)}
                           placeholder="Or paste direct image URL (https://...)"
-                          className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono placeholder:text-slate-500 focus:border-[#FF6B00] focus:outline-hidden"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs font-mono placeholder:text-slate-400 focus:border-[#FF6B00] focus:outline-hidden"
                         />
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-4 flex items-center justify-between border-t border-white/10">
+                  <div className="pt-4 flex items-center justify-between border-t border-slate-200 dark:border-white/10">
                     <div className="flex items-center gap-2">
                       <Button
                         variant="default"
@@ -917,10 +1038,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                         className="font-bold shadow-lg shadow-[#FF6B00]/25"
                       >
                         <Save className="w-4 h-4 mr-1.5" />
-                        <span>Save & Publish Live</span>
+                        <span>Save &amp; Publish Live</span>
                       </Button>
                       {saveSuccess && (
-                        <span className="text-xs font-mono text-emerald-400 flex items-center gap-1 animate-pulse">
+                        <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-pulse">
                           <Check className="w-4 h-4" />
                           <span>Live synced to /{activeProfile.slug}!</span>
                         </span>
@@ -931,7 +1052,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                       variant="outline"
                       size="sm"
                       onClick={() => downloadVCard(activeProfile)}
-                      className="border-white/10 text-xs"
+                      className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
                     >
                       <span>Download .vcf</span>
                     </Button>
@@ -939,16 +1060,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                 </Card>
               </div>
 
-              {/* Dynamic Live Mobile-First Glassmorphic Preview Panel */}
+              {/* Dynamic Live Mobile-First Preview Panel */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Live Mobile Preview</span>
-                    <p className="text-[10px] text-slate-500 font-mono">Real-time glassmorphism theme</p>
+                    <span className="text-xs font-mono text-slate-600 dark:text-slate-400 uppercase tracking-wider">Live Mobile Preview</span>
+                    <p className="text-[10px] text-slate-500 font-mono">Real-time digital card theme</p>
                   </div>
                   <button
                     onClick={handleCopyPublicUrl}
-                    className="text-xs text-[#FFA149] hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                    className="text-xs text-[#D45500] dark:text-[#FFA149] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedLink ? 'Copied' : 'Copy Tap Link'}</span>
@@ -968,31 +1089,34 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
           {activeTab === 'links' && (
             <div className="space-y-6 max-w-4xl">
               <Card glow className="p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                  <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
-                    Dynamic Social & Payment Links
+                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                    Dynamic Social &amp; Payment Links
                   </h3>
-                  <span className="text-xs text-slate-400">Total: {activeProfile.social_links.length}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Total: {activeProfile.social_links.length}</span>
                 </div>
 
                 {/* Add Link Form */}
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
-                  <div className="text-xs font-bold text-[#FFA149]">Add New Channel / Link</div>
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3">
+                  <div className="text-xs font-bold text-[#D45500] dark:text-[#FFA149]">Add New Channel / Link</div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <select
                       value={newLinkPlatform}
-                      onChange={(e) => setNewLinkPlatform(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs focus:outline-none"
+                      onChange={(e) => setNewLinkPlatform(e.target.value as NfcSocialLink['platform'])}
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:border-[#FF6B00] cursor-pointer"
                     >
-                      <option value="whatsapp">WhatsApp</option>
-                      <option value="facebook">Facebook</option>
-                      <option value="instagram">Instagram</option>
-                      <option value="linkedin">LinkedIn</option>
-                      <option value="youtube">YouTube</option>
-                      <option value="tiktok">TikTok</option>
-                      <option value="bkash">bKash</option>
-                      <option value="nagad">Nagad</option>
-                      <option value="website">Custom Website</option>
+                      <option value="whatsapp" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">WhatsApp</option>
+                      <option value="facebook" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Facebook</option>
+                      <option value="instagram" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Instagram</option>
+                      <option value="linkedin" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">LinkedIn</option>
+                      <option value="youtube" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">YouTube</option>
+                      <option value="tiktok" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">TikTok</option>
+                      <option value="twitter" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">X / Twitter</option>
+                      <option value="github" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">GitHub</option>
+                      <option value="bkash" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">bKash Payment</option>
+                      <option value="nagad" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Nagad Payment</option>
+                      <option value="website" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Official Website</option>
+                      <option value="custom" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">Custom Action Link</option>
                     </select>
 
                     <input
@@ -1000,7 +1124,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                       placeholder="Title (e.g. WhatsApp Direct)"
                       value={newLinkTitle}
                       onChange={(e) => setNewLinkTitle(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
 
                     <input
@@ -1008,7 +1132,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                       placeholder="URL (e.g. https://wa.me/...)"
                       value={newLinkUrl}
                       onChange={(e) => setNewLinkUrl(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                     />
                   </div>
                   <Button size="sm" variant="default" onClick={handleAddSocialLink}>
@@ -1022,19 +1146,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   {activeProfile.social_links.map((link) => (
                     <div
                       key={link.id}
-                      className="p-3.5 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-between"
+                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
                         <Badge variant="secondary" className="font-mono text-[10px] uppercase">
                           {link.platform}
                         </Badge>
                         <div>
-                          <div className="text-xs font-bold text-white">{link.title}</div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{link.title}</div>
                           <a
                             href={link.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[11px] font-mono text-slate-400 hover:underline truncate max-w-sm block"
+                            className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hover:underline truncate max-w-sm block"
                           >
                             {link.url}
                           </a>
@@ -1043,7 +1167,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
                       <button
                         onClick={() => handleRemoveSocialLink(link.id)}
-                        className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                        className="p-2 rounded-lg text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                         title="Delete link"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1052,7 +1176,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   ))}
                 </div>
 
-                <div className="pt-4 border-t border-white/10">
+                <div className="pt-4 border-t border-slate-200 dark:border-white/10">
                   <Button variant="default" onClick={handleSaveProfile} className="font-bold">
                     <Save className="w-4 h-4 mr-1.5" />
                     <span>Save Links</span>
@@ -1062,34 +1186,33 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
             </div>
           )}
 
-          {/* TAB 3: NFC Hardware & Card Activation */}
-          {/* TAB 3: NFC Hardware & Card Activation */}
+          {/* TAB 3: NFC Hardware, Unique Dynamic QR Generation & Card Activation */}
           {activeTab === 'hardware' && (
-            <div className="space-y-6 max-w-4xl">
+            <div className="space-y-6 max-w-5xl">
               
               {/* Universal Packaging QR Studio */}
-              <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-transparent border border-amber-500/30 space-y-4">
+              <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50/60 to-white dark:from-amber-500/10 dark:via-orange-500/10 dark:to-transparent border border-amber-200 dark:border-amber-500/30 space-y-4 shadow-xs">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <Badge variant="amber" className="text-[10px] font-mono">
                       UNIVERSAL PACKAGING LOGISTICS
                     </Badge>
-                    <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                       Universal Packaging Box QR Studio
                     </h3>
-                    <p className="text-xs text-slate-300 max-w-xl">
-                      Print this identical QR code on the back of every card shipment box. You do <strong>not</strong> need to print custom slips for individual clients. Clients simply scan this code, sign up on <code>/setup</code>, and 1-click permanently bind their blank card.
+                    <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl">
+                      Print this identical QR code on the back of every card shipment box. Clients simply scan this code, sign up on <code>/setup</code>, and 1-click permanently bind their blank card — while each NFC card below also gets its own unique Dynamic QR!
                     </p>
                   </div>
 
                   {universalPackagingQrUrl && (
-                    <div className="flex items-center gap-3 shrink-0 bg-white p-2 rounded-2xl shadow-xl">
+                    <div className="flex items-center gap-3 shrink-0 bg-white p-2 rounded-2xl border border-slate-200 shadow-lg">
                       <img src={universalPackagingQrUrl} alt="Setup QR" className="w-20 h-20" />
                     </div>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-200/70 dark:border-white/10">
                   {universalPackagingQrUrl && (
                     <a
                       href={universalPackagingQrUrl}
@@ -1104,9 +1227,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   <button
                     type="button"
                     onClick={handleCopySetupUrl}
-                    className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/[0.05] hover:bg-slate-50 dark:hover:bg-white/[0.1] border border-slate-300 dark:border-white/10 text-slate-800 dark:text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
-                    {copiedSetupUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
+                    {copiedSetupUrl ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
                     <span>{copiedSetupUrl ? 'Copied URL!' : 'Copy /setup URL'}</span>
                   </button>
 
@@ -1114,41 +1237,41 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                     href="/setup"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/10 text-slate-300 text-xs font-semibold transition-colors flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/[0.02] hover:bg-slate-50 dark:hover:bg-white/[0.06] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors flex items-center gap-1.5"
                   >
-                    <ExternalLink className="w-3.5 h-3.5 text-[#FF8A33]" />
+                    <ExternalLink className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF8A33]" />
                     <span>Test Client Onboarding Portal</span>
                   </a>
                 </div>
               </div>
 
               <Card glow className="p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/10">
                   <div>
-                    <h3 className="text-lg font-bold text-white font-['Outfit',sans-serif]">
-                      NFC Hardware & Blank Card Claiming
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                      NFC Hardware &amp; Unique Dynamic QR Pool
                     </h3>
-                    <p className="text-xs text-slate-400">
-                      Bind physical blank NFC cards, wooden review stands, or smart rings to this profile.
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Every NFC card/stand/ring is automatically paired with its own unique Dynamic QR (<code className="font-mono">hightechenterprise.xyz/&lt;UID&gt;</code>) that updates live whenever the bound profile changes.
                     </p>
                   </div>
-                  <Badge variant="default" className="text-xs font-mono">
+                  <Badge variant="default" className="text-xs font-mono shrink-0 w-fit">
                     {activeProfile.card_uid || 'No Card Linked'}
                   </Badge>
                 </div>
 
                 {/* Activation Form */}
-                <form onSubmit={handleActivateCard} className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
-                  <div className="font-bold text-white text-sm flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#FF8A33]" />
-                    <span>Activate a Blank NFC Card / Stand</span>
+                <form onSubmit={handleActivateCard} className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-4">
+                  <div className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />
+                    <span>Activate &amp; Bind a Blank NFC Card / Stand with PIN</span>
                   </div>
 
                   {activationMsg && (
                     <div className={`p-3 rounded-xl text-xs ${
                       activationMsg.type === 'success' 
-                        ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300' 
-                        : 'bg-red-500/10 border border-red-500/30 text-red-300'
+                        ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300' 
+                        : 'bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300'
                     }`}>
                       {activationMsg.text}
                     </div>
@@ -1156,20 +1279,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-300">Unique Card Serial / UID</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Unique Card Serial / UID</label>
                       <input
                         type="text"
                         placeholder="e.g. HTC-BLANK-1001"
                         value={cardUidInput}
                         onChange={(e) => setCardUidInput(e.target.value)}
                         required
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono uppercase focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs font-mono uppercase placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                       />
                       <p className="text-[10px] text-slate-500">Printed on the back of card or blister packaging</p>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-300">4-Digit Security PIN</label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">4-Digit Security PIN</label>
                       <input
                         type="password"
                         maxLength={4}
@@ -1177,23 +1300,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                         value={pinInput}
                         onChange={(e) => setPinInput(e.target.value)}
                         required
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#FF6B00]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                       />
                       <p className="text-[10px] text-slate-500">Provided in scratch-off security seal</p>
                     </div>
                   </div>
 
                   <Button type="submit" variant="default" size="sm" className="font-bold">
-                    <span>Activate & Link Card</span>
+                    <span>Activate &amp; Link Card to /{activeProfile.slug}</span>
                   </Button>
                 </form>
 
                 {/* NFC Tools App Payload Box */}
-                <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2">
-                  <div className="flex items-center justify-between">
+                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <Radio className="w-3.5 h-3.5 text-[#FF6B00]" />
-                      <span>NFC Tools Mobile App — Quick Write Payload</span>
+                      <span>NFC Tools Mobile App — Quick Write NDEF Payload</span>
                     </span>
                     <button
                       type="button"
@@ -1205,138 +1328,396 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                     </button>
                   </div>
                   <div className="p-2.5 rounded-xl bg-black/50 font-mono text-xs text-emerald-400 break-all select-all">
-                    https://hightechenterprise.xyz/{activeProfile.slug}
+                    https://hightechenterprise.xyz/{activeProfile.card_uid || activeProfile.slug}
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Open NFC Tools &gt; Write &gt; Add record &gt; URL &gt; Paste this URL and tap against your physical card.
+                    Open NFC Tools &gt; Write &gt; Add record &gt; URL &gt; Paste your NFC Card UID URL (or profile slug URL) and tap against the physical NFC chip.
                   </p>
                 </div>
 
-                {/* Inventory Table with Quick Test Batch Generator */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-slate-300">Registered System Hardware Pool</div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={handleGenerateBatchCards}
-                      className="text-xs border-white/10 h-7"
-                    >
-                      <Plus className="w-3 h-3 mr-1 text-[#FFA149]" />
-                      <span>+ Generate 3 Blank Test Cards</span>
-                    </Button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {cards.map((c) => (
-                      <div
-                        key={c.id}
-                        className="p-3.5 rounded-xl bg-white/[0.02] border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="flex items-center gap-3">
-                          <CreditCard className="w-4 h-4 text-[#FFA149]" />
-                          <div>
-                            <span className="font-mono font-bold text-white">{c.card_uid}</span>
-                            <span className="text-slate-500 ml-2 font-mono">({c.product_type})</span>
-                            <span className="text-slate-500 ml-2 font-mono text-[10px]">PIN: {c.activation_pin}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant={c.status === 'active' ? 'success' : 'secondary'} className="text-[10px] font-mono">
-                            {c.status.toUpperCase()}
-                          </Badge>
-                          
-                          {c.card_uid === activeProfile.card_uid && (
-                            <span className="text-[10px] font-mono text-[#FFA149] font-bold">LINKED TO CURRENT</span>
-                          )}
-
-                          {/* Quick Pre-assign to Client Button */}
-                          {c.status === 'unactivated' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPreassignCardUid(c.card_uid);
-                                setPreassignProfileId(profiles[0]?.id || activeProfile.id);
-                                setPreassignModalOpen(true);
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-[#FF6B00]/20 hover:bg-[#FF6B00]/30 border border-[#FF6B00]/40 text-[#FFA149] text-[10px] font-bold transition-colors"
-                            >
-                              Pre-assign to Client
-                            </button>
-                          )}
-
-                          {/* Test Public Tap URL */}
-                          <a
-                            href={`/${c.card_uid}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 font-mono hover:underline"
-                          >
-                            <span>Test Tap</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-
-                          {c.status === 'unactivated' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCardUidInput(c.card_uid);
-                                setPinInput(c.activation_pin);
-                              }}
-                              className="text-[10px] text-[#FF8A33] hover:underline font-mono"
-                            >
-                              Auto-fill PIN
-                            </button>
-                          )}
-                        </div>
+                {/* Client's Bound NFC Hardware & 3-Year Free Hosting List */}
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span>My Linked NFC Hardware ({cards.length})</span>
+                        <Badge variant="outline" className="text-[10px] font-mono">3 Years Free Hosting</Badge>
                       </div>
-                    ))}
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Manage your bound NFC cards, download each card&apos;s unique Dynamic QR, check 3-year hosting expiry, or pause a lost card instantly.
+                      </p>
+                    </div>
+
+                    {currentUser.role === 'admin' && (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => onNavigate('admin')}
+                        className="text-xs font-bold h-8 shrink-0"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+                        <span>Mint Batches &amp; Print QR Sheets in /admin</span>
+                      </Button>
+                    )}
                   </div>
+
+                  {batchStatusMsg && (
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
+                      <span>{batchStatusMsg}</span>
+                    </div>
+                  )}
+
+                  {cards.length === 0 ? (
+                    <div className="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 text-center space-y-2">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                        No NFC cards bound to your account yet
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Enter your Card UID &amp; 4-digit PIN in the activation box above, or scan the QR on your NFC box (<code className="font-mono">/setup</code>).
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {cards.map((c) => {
+                        const dynamicUrl = nfcService.getDynamicCardUrl(c.card_uid);
+                        const cardQr = cardQrMap[c.card_uid];
+                        const hosting = getCardHostingInfo(c);
+                        const boundProfile = c.assigned_profile_id
+                          ? profiles.find((p) => p.id === c.assigned_profile_id)
+                          : undefined;
+
+                        return (
+                          <div
+                            key={c.id}
+                            className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs hover:border-slate-300 dark:hover:border-white/20 transition-colors"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewQrCard(c)}
+                                title={`Inspect unique Dynamic QR for ${c.card_uid}`}
+                                className="w-14 h-14 rounded-xl bg-white p-1 border border-slate-200 shadow-xs shrink-0 hover:scale-105 transition-transform cursor-pointer relative group"
+                              >
+                                {cardQr ? (
+                                  <img src={cardQr} alt={`Dynamic QR ${c.card_uid}`} className="w-full h-full object-contain" />
+                                ) : (
+                                  <QrIcon className="w-full h-full p-2 text-slate-400" />
+                                )}
+                                <span className="absolute inset-0 rounded-xl bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                  <Maximize2 className="w-4 h-4 text-white" />
+                                </span>
+                              </button>
+
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">{c.card_uid}</span>
+                                  <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                                    {c.product_type.replace('_', ' ')}
+                                  </Badge>
+                                  <span
+                                    className={`inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${
+                                      hosting.status === 'expired'
+                                        ? 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
+                                        : hosting.status === 'expiring_soon'
+                                          ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                          : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    <CalendarClock className="w-3 h-3" />
+                                    Hosting: {hosting.expiresAtLabel}
+                                  </span>
+                                </div>
+                                <div className="font-mono text-[11px] text-[#D45500] dark:text-[#FFA149] truncate flex items-center gap-1.5">
+                                  <Link2 className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{dynamicUrl}</span>
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {boundProfile ? (
+                                    <span>
+                                      Linked to <strong className="text-slate-800 dark:text-slate-200">{boundProfile.full_name}</strong> (<code>/{boundProfile.slug}</code>)
+                                    </span>
+                                  ) : (
+                                    <span>Unassigned</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap shrink-0">
+                              <Badge
+                                variant={c.status === 'active' ? 'success' : 'secondary'}
+                                className={`text-[10px] font-mono ${c.status === 'suspended' ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' : ''}`}
+                              >
+                                {c.status.toUpperCase()}
+                              </Badge>
+
+                              <button
+                                type="button"
+                                onClick={() => handleCopyCardDynamicUrl(c.card_uid)}
+                                className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.1] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedCardQrUid === c.card_uid ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                                <span>{copiedCardQrUid === c.card_uid ? 'Copied' : 'Copy QR URL'}</span>
+                              </button>
+
+                              {cardQr && (
+                                <a
+                                  href={cardQr}
+                                  download={`${c.card_uid}-dynamic-qr.png`}
+                                  className="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white/10 hover:bg-slate-800 dark:hover:bg-white/20 text-white text-[10px] font-semibold inline-flex items-center gap-1"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span>QR PNG</span>
+                                </a>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPreassignCardUid(c.card_uid);
+                                  setPreassignProfileId(c.assigned_profile_id || profiles[0]?.id || activeProfile.id);
+                                  setPreassignModalOpen(true);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-[#FF6B00]/10 hover:bg-[#FF6B00]/20 border border-[#FF6B00]/40 text-[#D45500] dark:text-[#FFA149] text-[10px] font-bold transition-colors cursor-pointer"
+                              >
+                                Switch Profile
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSuspendOwnCard(c)}
+                                className={`px-2.5 py-1 rounded-lg border text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                                  c.status === 'suspended'
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                                }`}
+                              >
+                                <Ban className="w-3 h-3" />
+                                <span>{c.status === 'suspended' ? 'Reactivate' : 'Pause Lost'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleUnbindCard(c.card_uid, c.assigned_user_id)}
+                                title="Release card"
+                                className="px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-600 dark:text-red-400 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Unlink className="w-3 h-3" />
+                                <span>Unbind</span>
+                              </button>
+
+                              <a
+                                href={`/${c.card_uid}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 font-mono hover:underline"
+                              >
+                                <span>Test Tap</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </Card>
             </div>
           )}
 
-          {/* TAB 4: QR Stand Studio */}
+          {/* TAB 4: QR Stand Studio (Per-NFC Hardware Dynamic QR & Profile Slug QR) */}
           {activeTab === 'qr' && (
-            <div className="max-w-2xl mx-auto space-y-6">
-              <Card glow className="p-8 text-center space-y-6">
-                <div className="space-y-2">
-                  <h3 className="text-xl font-bold text-white font-['Outfit',sans-serif]">
-                    QR Code & Laser Engraving Studio
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    High-resolution vector QR code matching <span className="text-[#FFA149] font-mono">/{activeProfile.slug}</span>
-                  </p>
-                </div>
-
-                {qrCodeUrl && (
-                  <div className="p-4 bg-white rounded-3xl mx-auto w-fit shadow-2xl">
-                    <img src={qrCodeUrl} alt="NFC QR Stand" className="w-64 h-64 mx-auto" />
+            <div className="space-y-8 max-w-5xl mx-auto">
+              <div className="max-w-2xl mx-auto">
+                <Card glow className="p-6 sm:p-8 text-center space-y-6">
+                  <div className="space-y-2">
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                      Dynamic QR Code &amp; Laser Engraving Studio
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Generate a unique dynamic QR bound to any specific NFC hardware unit (<code className="font-mono">/HTC-UID</code>) or your direct profile slug (<code className="font-mono">/{activeProfile.slug}</code>).
+                    </p>
                   </div>
-                )}
 
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 text-xs font-mono text-slate-300">
-                  Target NFC Tap URL: https://hightechenterprise.xyz/{activeProfile.slug}
+                  {/* Mode Switcher & NFC Unit Selector */}
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3 text-left">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setQrTargetMode('card')}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          qrTargetMode === 'card'
+                            ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-sm'
+                            : 'bg-white dark:bg-white/[0.04] border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        Unique NFC Hardware QR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQrTargetMode('profile')}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          qrTargetMode === 'profile'
+                            ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-sm'
+                            : 'bg-white dark:bg-white/[0.04] border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        Direct Profile Slug QR
+                      </button>
+                    </div>
+
+                    {qrTargetMode === 'card' && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          Select NFC Card / Hardware Unit ({cards.length} units)
+                        </label>
+                        <select
+                          value={selectedQrCardUid}
+                          onChange={(e) => setSelectedQrCardUid(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-[#FF6B00] cursor-pointer"
+                        >
+                          {cards.map((c) => {
+                            const prof = c.assigned_profile_id ? profiles.find(p => p.id === c.assigned_profile_id) : undefined;
+                            return (
+                              <option
+                                key={c.id}
+                                value={c.card_uid}
+                                className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white"
+                              >
+                                {c.card_uid} ({c.product_type}) — {prof ? `Bound: ${prof.full_name}` : 'Unclaimed Dynamic Slot'}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {qrCodeUrl && (
+                    <div className="p-4 bg-white rounded-3xl mx-auto w-fit border border-slate-200 shadow-xl">
+                      <img src={qrCodeUrl} alt="Dynamic NFC QR Stand" className="w-60 h-60 mx-auto" />
+                    </div>
+                  )}
+
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-800 dark:text-slate-300 break-all">
+                    Dynamic QR Destination:{' '}
+                    <span className="text-[#D45500] dark:text-[#FFA149] font-bold">
+                      {qrTargetMode === 'card' && selectedQrCardUid
+                        ? nfcService.getDynamicCardUrl(selectedQrCardUid)
+                        : `https://hightechenterprise.xyz/${activeProfile.slug}`}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                    <a
+                      href={qrCodeUrl}
+                      download={
+                        qrTargetMode === 'card' && selectedQrCardUid
+                          ? `${selectedQrCardUid}-dynamic-qr.png`
+                          : `${activeProfile.slug}-qr-stand.png`
+                      }
+                      className="py-3 px-6 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold text-xs inline-flex items-center justify-center gap-2 shadow-lg shadow-[#FF6B00]/25"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download Dynamic QR PNG</span>
+                    </a>
+                    <Button
+                      variant="outline"
+                      className="border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                      onClick={() => {
+                        if (qrTargetMode === 'card' && selectedQrCardUid) {
+                          handleCopyCardDynamicUrl(selectedQrCardUid);
+                        } else {
+                          handleCopyPublicUrl();
+                        }
+                      }}
+                    >
+                      <span>
+                        {(qrTargetMode === 'card' ? copiedCardQrUid === selectedQrCardUid : copiedLink)
+                          ? 'Copied URL!'
+                          : 'Copy Dynamic URL'}
+                      </span>
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+
+              {/* All NFC Hardware Unique Dynamic QR Matrix */}
+              <Card glow className="p-6 sm:p-8 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/10">
+                  <div>
+                    <h4 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                      All NFC Hardware Units — Unique Dynamic QR Matrix
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Each physical card/stand/ring receives its own scannable vector QR mapped to its hardware serial.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] font-mono w-fit">
+                    {cards.length} Unique Dynamic QRs Ready
+                  </Badge>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                  <a
-                    href={qrCodeUrl}
-                    download={`${activeProfile.slug}-qr-stand.png`}
-                    className="py-3 px-6 rounded-xl bg-[#FF6B00] hover:bg-[#e65f00] text-white font-bold text-xs inline-flex items-center justify-center gap-2 shadow-lg shadow-[#FF6B00]/25"
-                  >
-                    <QrIcon className="w-4 h-4" />
-                    <span>Download Print Stand PNG</span>
-                  </a>
-                  <Button
-                    variant="outline"
-                    className="border-white/10"
-                    onClick={handleCopyPublicUrl}
-                  >
-                    <span>{copiedLink ? 'Copied URL' : 'Copy Public Tap Link'}</span>
-                  </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {cards.map((c) => {
+                    const cardQr = cardQrMap[c.card_uid];
+                    const prof = c.assigned_profile_id ? profiles.find(p => p.id === c.assigned_profile_id) : undefined;
+                    return (
+                      <div
+                        key={c.id}
+                        className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex flex-col items-center text-center gap-3"
+                      >
+                        <div className="w-full flex items-center justify-between">
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">{c.card_uid}</span>
+                          <Badge variant={c.status === 'active' ? 'success' : 'secondary'} className="text-[9px] font-mono">
+                            {c.status.toUpperCase()}
+                          </Badge>
+                        </div>
+
+                        <div className="p-2.5 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                          {cardQr ? (
+                            <img src={cardQr} alt={`QR ${c.card_uid}`} className="w-32 h-32" />
+                          ) : (
+                            <div className="w-32 h-32 flex items-center justify-center text-slate-400">
+                              <QrIcon className="w-10 h-10" />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-0.5 w-full">
+                          <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate">
+                            {prof ? `${prof.full_name} (/${prof.slug})` : 'Unclaimed NFC Hardware'}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 truncate">
+                            hightechenterprise.xyz/{c.card_uid}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 w-full">
+                          {cardQr && (
+                            <a
+                              href={cardQr}
+                              download={`${c.card_uid}-dynamic-qr.png`}
+                              className="flex-1 py-1.5 px-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#FF8A33] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>PNG</span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCardDynamicUrl(c.card_uid)}
+                            className="flex-1 py-1.5 px-2.5 rounded-xl bg-white dark:bg-white/[0.05] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            {copiedCardQrUid === c.card_uid ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                            <span>{copiedCardQrUid === c.card_uid ? 'Copied' : 'URL'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </Card>
             </div>
@@ -1347,16 +1728,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
             <div className="space-y-6 max-w-5xl">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Live Antenna & Scan Telemetry</span>
+                  <span className="text-xs font-mono text-slate-600 dark:text-slate-400 uppercase tracking-wider">Live Antenna &amp; Scan Telemetry</span>
                   <p className="text-[11px] text-slate-500">Real-time tap frequency logged to Supabase analytics table</p>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={handleSimulateTap}
-                  className="text-xs border-[#FF6B00]/40 text-[#FFA149] hover:bg-[#FF6B00]/10 font-bold"
+                  className="text-xs border-[#FF6B00]/40 text-[#D45500] dark:text-[#FFA149] hover:bg-[#FF6B00]/10 font-bold"
                 >
-                  <Zap className={`w-3.5 h-3.5 mr-1 ${isSimulatingTap ? 'animate-bounce text-amber-400' : ''}`} />
+                  <Zap className={`w-3.5 h-3.5 mr-1 ${isSimulatingTap ? 'animate-bounce text-amber-500' : ''}`} />
                   <span>{isSimulatingTap ? 'Recording Tap...' : 'Simulate 1-Tap NFC Scan'}</span>
                 </Button>
               </div>
@@ -1372,12 +1753,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               />
 
               {/* Recent Scan Audit Log */}
-              <Card glow className="p-6 sm:p-8 space-y-4 bg-[#090D18]/90 border border-white/10 rounded-3xl">
+              <Card glow className="p-6 sm:p-8 space-y-4 bg-white/95 dark:bg-[#090D18]/90 border border-slate-200 dark:border-white/10 rounded-3xl">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-white font-['Outfit',sans-serif]">
-                    Live Scan & Tap Event Feed
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                    Live Scan &amp; Tap Event Feed
                   </h3>
-                  <Badge variant="outline" className="text-[10px] font-mono border-white/10 text-emerald-400">
+                  <Badge variant="outline" className="text-[10px] font-mono border-slate-300 dark:border-white/10 text-emerald-600 dark:text-emerald-400">
                     REALTIME STREAM
                   </Badge>
                 </div>
@@ -1385,11 +1766,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   {nfcService.getScanHistory(activeProfile.id).map((entry) => (
                     <div
                       key={entry.id}
-                      className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between text-xs font-mono"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 flex items-center justify-between text-xs font-mono"
                     >
                       <div className="flex items-center gap-2">
-                        <Smartphone className="w-4 h-4 text-emerald-400" />
-                        <span className="text-slate-300">{entry.referrer}</span>
+                        <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-slate-700 dark:text-slate-300">{entry.referrer}</span>
                       </div>
                       <span className="text-slate-500">
                         {new Date(entry.scanned_at).toLocaleString()}
@@ -1406,19 +1787,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
       {/* Dynamic Profile Creator Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="max-w-md w-full rounded-3xl bg-[#090D18] border border-white/15 p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/80 backdrop-blur-md">
+          <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#090D18] border border-slate-200 dark:border-white/15 p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#FF8A33]" />
-                <h3 className="text-base font-bold text-white font-['Outfit',sans-serif]">
+                <Sparkles className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
                   Create Dynamic Profile
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1426,76 +1807,76 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
 
             <form onSubmit={handleCreateProfileSubmit} className="space-y-3.5">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-300">Hardware / Profile Type</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Hardware / Profile Type</label>
                 <select
                   value={newProfType}
                   onChange={(e) => setNewProfType(e.target.value as NfcProductType)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#FF6B00] cursor-pointer"
                 >
-                  <option value="business_card">NFC Business Card (Executive vCard)</option>
-                  <option value="google_review">NFC Google Review Stand (Counter Display)</option>
-                  <option value="social_share">NFC Social Share Card (Creator Hub)</option>
-                  <option value="smart_ring">NFC Smart Ring & Tags (Wearable)</option>
+                  <option value="business_card" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Business Card (Executive vCard)</option>
+                  <option value="google_review" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Google Review Stand (Counter Display)</option>
+                  <option value="social_share" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Social Share Card (Creator Hub)</option>
+                  <option value="smart_ring" className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">NFC Smart Ring &amp; Tags (Wearable)</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-300">Full Name / Brand Name *</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Full Name / Brand Name *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Avi Mistry or Urban Beast Cafe"
                   value={newProfName}
                   onChange={(e) => setNewProfName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-300">Designation</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Designation</label>
                   <input
                     type="text"
                     placeholder="e.g. Lead Architect"
                     value={newProfDesignation}
                     onChange={(e) => setNewProfDesignation(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-300">Company</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Company</label>
                   <input
                     type="text"
                     placeholder="e.g. High-Tech Enterprise"
                     value={newProfCompany}
                     onChange={(e) => setNewProfCompany(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-300">Custom URL Slug (optional)</label>
-                <div className="flex items-center rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-xs">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Custom URL Slug (optional)</label>
+                <div className="flex items-center rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 px-3 py-1.5 text-xs">
                   <span className="text-slate-500 font-mono">/</span>
                   <input
                     type="text"
                     placeholder="my-custom-name"
                     value={newProfSlug}
                     onChange={(e) => setNewProfSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-                    className="w-full bg-transparent text-white font-mono focus:outline-none ml-1"
+                    className="w-full bg-transparent text-slate-900 dark:text-white font-mono focus:outline-none ml-1"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-300">Phone Number (vCard & WhatsApp)</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Phone Number (vCard &amp; WhatsApp)</label>
                 <input
                   type="text"
                   placeholder="+880 1996-921149"
                   value={newProfPhone}
                   onChange={(e) => setNewProfPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-slate-500 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
                 />
               </div>
 
@@ -1505,7 +1886,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   variant="outline"
                   size="sm"
                   onClick={() => setShowCreateModal(false)}
-                  className="border-white/10 text-xs"
+                  className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
                 >
                   Cancel
                 </Button>
@@ -1516,7 +1897,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   className="font-bold text-xs shadow-md shadow-[#FF6B00]/20"
                 >
                   <Sparkles className="w-3.5 h-3.5 mr-1" />
-                  <span>Create & Launch Profile</span>
+                  <span>Create &amp; Launch Profile</span>
                 </Button>
               </div>
             </form>
@@ -1524,15 +1905,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
         </div>
       )}
 
-      {/* 1-Click Factory Pre-Assignment Modal */}
+      {/* 1-Click Factory Pre-Assignment / Reassignment Modal */}
       {preassignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-3xl bg-[#0B101D] border border-white/15 p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-white/15 p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#FF8A33]" />
-                <h3 className="text-base font-bold text-white font-['Outfit',sans-serif]">
-                  Pre-Assign Card to Client
+                <Sparkles className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                  Bind NFC Card &amp; Dynamic QR to Profile
                 </h3>
               </div>
               <Badge variant="amber" className="text-[10px] font-mono">
@@ -1540,26 +1921,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
               </Badge>
             </div>
 
-            <p className="text-xs text-slate-300">
-              Permanently lock card <strong className="text-amber-300 font-mono">{preassignCardUid}</strong> to a client profile before shipping out the package. The client can immediately tap it out of the box with zero setup needed!
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Link NFC card <strong className="text-[#D45500] dark:text-amber-300 font-mono">{preassignCardUid}</strong> and its unique Dynamic QR to any profile. Both NFC taps and QR scans will resolve to this profile live.
             </p>
 
             {preassignSuccess && (
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
                 <Check className="w-4 h-4 inline mr-1" />
                 <span>{preassignSuccess}</span>
               </div>
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300">Select Target Client Profile:</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Select Target Client Profile:</label>
               <select
                 value={preassignProfileId}
                 onChange={(e) => setPreassignProfileId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FF6B00]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#111726] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#FF6B00] cursor-pointer"
               >
                 {profiles.map(p => (
-                  <option key={p.id} value={p.id}>
+                  <option key={p.id} value={p.id} className="bg-white text-slate-900 dark:bg-[#111726] dark:text-white">
                     {p.full_name} ({p.company_name || p.slug}) {p.card_uid ? `• Bound to ${p.card_uid}` : '• No Card'}
                   </option>
                 ))}
@@ -1575,7 +1956,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                   setPreassignModalOpen(false);
                   setPreassignSuccess(null);
                 }}
-                className="border-white/10 text-xs"
+                className="border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </Button>
@@ -1588,7 +1969,69 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                 className="font-bold text-xs shadow-md shadow-[#FF6B00]/20"
               >
                 <Check className="w-3.5 h-3.5 mr-1" />
-                <span>Confirm 1-Click Pre-assignment</span>
+                <span>Confirm Dynamic Binding</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Per-Card Unique Dynamic QR Inspector Modal */}
+      {previewQrCard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-white/15 p-6 space-y-5 shadow-2xl text-center">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <div className="text-left">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white font-['Outfit',sans-serif]">
+                  {previewQrCard.card_uid}
+                </h3>
+                <p className="text-[11px] font-mono text-slate-500 uppercase">
+                  {previewQrCard.product_type.replace('_', ' ')} • PIN {previewQrCard.activation_pin}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewQrCard(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {cardQrMap[previewQrCard.card_uid] && (
+              <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-lg w-fit mx-auto">
+                <img
+                  src={cardQrMap[previewQrCard.card_uid]}
+                  alt={`Unique Dynamic QR for ${previewQrCard.card_uid}`}
+                  className="w-52 h-52"
+                />
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 font-mono text-xs text-[#D45500] dark:text-[#FFA149] break-all">
+              {nfcService.getDynamicCardUrl(previewQrCard.card_uid)}
+            </div>
+
+            <div className="flex gap-2">
+              {cardQrMap[previewQrCard.card_uid] && (
+                <a
+                  href={cardQrMap[previewQrCard.card_uid]}
+                  download={`${previewQrCard.card_uid}-dynamic-qr.png`}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#FF6B00] hover:bg-[#FF8A33] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download PNG</span>
+                </a>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleCopyCardDynamicUrl(previewQrCard.card_uid)}
+                className="flex-1 border-slate-300 dark:border-white/10 text-xs text-slate-800 dark:text-slate-200"
+              >
+                {copiedCardQrUid === previewQrCard.card_uid ? <Check className="w-3.5 h-3.5 mr-1 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
+                <span>{copiedCardQrUid === previewQrCard.card_uid ? 'Copied' : 'Copy URL'}</span>
               </Button>
             </div>
           </div>
