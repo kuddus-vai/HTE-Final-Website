@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { PageId } from '../types';
 import { NfcProfile, NfcCard, NfcUser, NfcProductType, NfcSocialLink, NfcProfileThemeId, NfcProfileThemeMode } from '../types/nfc';
 import { NFC_PROFILE_THEMES, resolveProfileThemeConfig, getSignatureColorForTheme, SOCIAL_PLATFORM_META } from '../data/nfcProfileThemes';
-import { getCardHostingInfo, isAdminUser, isSuperAdminUser, nfcService, normalizeSocialLinkUrl } from '../services/nfcService';
+import { getCardHostingInfo, nfcService, normalizeSocialLinkUrl } from '../services/nfcService';
 import { downloadVCard } from '../utils/vcard';
 import { DashboardWidget } from '../components/DashboardWidget';
 import { MobileProfilePreview } from '../components/MobileProfilePreview';
@@ -41,7 +41,6 @@ import {
   Link2,
   Unlink,
   Maximize2,
-  ShieldCheck,
   Ban,
   CalendarClock,
   Palette,
@@ -720,31 +719,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                 LIVE DYNAMIC SYNC
               </Badge>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
-              <span>
-                Merchant Account: <span className="text-slate-800 dark:text-slate-200 font-semibold">{currentUser.full_name}</span> ({currentUser.email})
-              </span>
-              {isSuperAdminUser(currentUser) && (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
-                  SUPER ADMIN
-                </span>
-              )}
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Merchant Account: <span className="text-slate-800 dark:text-slate-200 font-semibold">{currentUser.full_name}</span> ({currentUser.email})
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {isAdminUser(currentUser) && (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => onNavigate('admin')}
-              className="text-xs font-bold shadow-md shadow-[#FF6B00]/20"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
-              <span>Admin Console (/admin)</span>
-            </Button>
-          )}
           {activeProfile && (
             <a
               href={`/${activeProfile.slug}`}
@@ -1771,18 +1752,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                         Manage your bound NFC cards, download each card&apos;s unique Dynamic QR, check 3-year hosting expiry, or pause a lost card instantly.
                       </p>
                     </div>
-
-                    {isAdminUser(currentUser) && (
-                      <Button
-                        size="sm"
-                        variant="default"
-                        onClick={() => onNavigate('admin')}
-                        className="text-xs font-bold h-8 shrink-0"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
-                        <span>Mint Batches &amp; Print QR Sheets in /admin</span>
-                      </Button>
-                    )}
                   </div>
 
                   {batchStatusMsg && (

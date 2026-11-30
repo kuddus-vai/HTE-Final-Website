@@ -255,7 +255,7 @@ export const PublicNfcProfileView: React.FC<PublicNfcProfileViewProps> = ({
               window.dispatchEvent(new PopStateEvent('popstate'));
             }}
           >
-            Owner / Admin Sign In
+            Owner Sign In
           </Button>
         </div>
       </div>

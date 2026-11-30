@@ -3,7 +3,6 @@ import { Logo } from './Logo';
 import { COMPANY_INFO } from '../data/mockData';
 import { PageId } from '../types';
 import { NfcUser } from '../types/nfc';
-import { isAdminUser } from '../services/nfcService';
 import { useLanguage } from '../context/LanguageContext';
 import { TRANSLATIONS } from '../data/translations';
 import { Button } from './ui/button';
@@ -23,8 +22,7 @@ import {
   Flame,
   CheckCircle2,
   Sun,
-  Moon,
-  ShieldCheck
+  Moon
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -203,18 +201,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               )}
 
-              {isAdminUser(currentUser) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleLinkClick('admin')}
-                  className={`text-xs border-slate-200 dark:border-slate-700/80 ${currentPage === 'admin' ? 'bg-[#FF6B00]/15 text-[#D45500] dark:text-[#FFA149] border-[#FF6B00]/40 font-bold' : 'text-slate-700 dark:text-slate-300'}`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#FF6B00]" />
-                  <span>Admin</span>
-                </Button>
-              )}
-
               <Button
                 variant="outline"
                 size="sm"
@@ -331,26 +317,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <span>{currentUser ? 'My NFC Portal' : 'NFC Portal Sign In'}</span>
                 </Button>
-                {isAdminUser(currentUser) ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="justify-center text-xs border-[#FF6B00]/40 text-[#D45500] dark:text-[#FFA149]"
-                    onClick={() => handleLinkClick('admin')}
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-                    <span>Admin Console</span>
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="justify-center text-xs"
-                    onClick={() => handleLinkClick('setup')}
-                  >
-                    <span>Activate Card (/setup)</span>
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="justify-center text-xs"
+                  onClick={() => handleLinkClick('setup')}
+                >
+                  <span>Activate Card (/setup)</span>
+                </Button>
               </div>
 
               <Button

@@ -84,7 +84,7 @@ const PAGE_DESCRIPTIONS: Record<PageId, string> = {
   nfc: 'Explore 4 core NFC Smart form factors: NFC Business Cards, Google Review Counter Stands, Social Share Cards, and Smart Rings. 1-tap contact sharing with zero apps required.',
   dashboard: 'Manage your NFC profiles, edit phonebook vCards, check 3-year free cloud hosting, download unique Dynamic QRs, and inspect real-time tap analytics.',
   admin: 'High-Tech Enterprise NFC Admin Operations Console: mint hardware batches, print Dynamic QR sheets, onboard client accounts, suspend lost cards, and track 3-year hosting.',
-  login: 'Sign in to your High-Tech Enterprise NFC Admin Console or Client Portal, or register to claim your blank NFC card.',
+  login: 'Sign in to your High-Tech Enterprise NFC Client Portal, or register to claim your blank NFC card.',
   setup: 'Scan your physical box QR code to register your account, build your digital profile, and 1-click permanently bind your blank NFC smart card.',
 };
 
