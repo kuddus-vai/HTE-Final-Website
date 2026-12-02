@@ -137,6 +137,29 @@
   scrollbar-width: none;
 }
 
+/* Checkerboard backdrop for previewing alpha-transparent QR PNGs */
+.qr-transparent-checker-light {
+  background-color: #f1f5f9;
+  background-image:
+    linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+    linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.qr-transparent-checker-dark {
+  background-color: #090d16;
+  background-image:
+    linear-gradient(45deg, #1e293b 25%, transparent 25%),
+    linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1e293b 75%),
+    linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
 /* Print optimization for Admin Printable NFC Batch & Dynamic QR Sheet */
 @media print {
   @page {
@@ -146,6 +169,8 @@
   body {
     background: #FFFFFF !important;
     color: #0F172A !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .print-hidden {
@@ -161,9 +186,17 @@
     background: #FFFFFF !important;
   }
 
+  .print-sheet-container.print-sheet-dark {
+    background: #090D16 !important;
+    color: #FFFFFF !important;
+  }
+
   .print-card-avoid-break {
     break-inside: avoid;
     page-break-inside: avoid;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
+
 

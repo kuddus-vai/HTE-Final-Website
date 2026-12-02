@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import QRCode from 'qrcode';
 import { PageId } from '../types';
 import { NfcCard, NfcProductType, NfcProfile, NfcUser } from '../types/nfc';
 import {
@@ -13,6 +12,13 @@ import {
   SUPABASE_NFC_SCHEMA_SQL,
   supabaseHealth,
 } from '../services/nfcService';
+import {
+  downloadBatchTransparentPngZip,
+  downloadDataUrl,
+  generateStyledQrDataUrl,
+  QrBgStyle,
+  QrColorStyle,
+} from '../utils/qrExport';
 import { Button } from '../components/ui/button';
 import {
   LayoutDashboard,
@@ -51,6 +57,7 @@ import {
   EyeOff,
   Crown,
   Lock,
+  Layers,
 } from 'lucide-react';
 
 interface AdminPageProps {
@@ -90,6 +97,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [cards, setCards] = useState<NfcCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [cardQrMap, setCardQrMap] = useState<Record<string, string>>({});
+  const [cardWhiteQrMap, setCardWhiteQrMap] = useState<Record<string, string>>({});
 
   // Signed-out Admin gate state (live Supabase shows Sign In only; local preview allows 1-time bootstrap)
   const [initEmail, setInitEmail] = useState(() => (isSupabaseConfigured ? '' : PRIMARY_ADMIN_EMAIL));
@@ -121,6 +129,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [printBatchFilter, setPrintBatchFilter] = useState<string>('all');
   const [printColumns, setPrintColumns] = useState<2 | 3>(3);
   const [showPrintPins, setShowPrintPins] = useState(true);
+  const [printQrColor, setPrintQrColor] = useState<QrColorStyle>('black');
+  const [printTransparentPreview, setPrintTransparentPreview] = useState(false);
+  const [isExportingQrZip, setIsExportingQrZip] = useState(false);
+  const [downloadingCardKey, setDownloadingCardKey] = useState<string | null>(null);
 
   // Modals
   const [mintModalOpen, setMintModalOpen] = useState(false);
@@ -167,6 +179,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   // QR Preview Modal
   const [qrPreviewCard, setQrPreviewCard] = useState<NfcCard | null>(null);
+  const [modalQrColor, setModalQrColor] = useState<QrColorStyle>('black');
+  const [modalQrBg, setModalQrBg] = useState<QrBgStyle>('transparent');
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedUid, setCopiedUid] = useState<string | null>(null);
 
@@ -203,31 +217,52 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     return () => window.removeEventListener('htc_nfc_update', onUpdate);
   }, []);
 
-  // Build unique Dynamic QR data URLs for every NFC card in inventory
+  // Build unique Dynamic QR transparent preview URLs (both Black & White) for every NFC card
   useEffect(() => {
     let cancelled = false;
     async function buildQrs() {
       const entries = await Promise.all(
         cards.map(async (c) => {
-          if (cardQrMap[c.card_uid]) return [c.card_uid, cardQrMap[c.card_uid]] as const;
+          const existingBlack = cardQrMap[c.card_uid];
+          const existingWhite = cardWhiteQrMap[c.card_uid];
+          if (existingBlack && existingWhite) {
+            return [c.card_uid, existingBlack, existingWhite] as const;
+          }
           try {
-            const url = await QRCode.toDataURL(nfcService.getDynamicCardUrl(c.card_uid), {
-              width: 300,
-              margin: 2,
-              color: { dark: '#000000', light: '#ffffff' },
-            });
-            return [c.card_uid, url] as const;
+            const dynamicUrl = nfcService.getDynamicCardUrl(c.card_uid);
+            const [blackUrl, whiteUrl] = await Promise.all([
+              existingBlack
+                ? Promise.resolve(existingBlack)
+                : generateStyledQrDataUrl(dynamicUrl, {
+                    colorStyle: 'black',
+                    bgStyle: 'transparent',
+                    width: 320,
+                    margin: 2,
+                  }),
+              existingWhite
+                ? Promise.resolve(existingWhite)
+                : generateStyledQrDataUrl(dynamicUrl, {
+                    colorStyle: 'white',
+                    bgStyle: 'transparent',
+                    width: 320,
+                    margin: 2,
+                  }),
+            ]);
+            return [c.card_uid, blackUrl, whiteUrl] as const;
           } catch {
-            return [c.card_uid, ''] as const;
+            return [c.card_uid, '', ''] as const;
           }
         })
       );
       if (!cancelled) {
-        const next: Record<string, string> = {};
-        entries.forEach(([uid, dataUrl]) => {
-          if (dataUrl) next[uid] = dataUrl;
+        const nextBlack: Record<string, string> = {};
+        const nextWhite: Record<string, string> = {};
+        entries.forEach(([uid, blackUrl, whiteUrl]) => {
+          if (blackUrl) nextBlack[uid] = blackUrl;
+          if (whiteUrl) nextWhite[uid] = whiteUrl;
         });
-        setCardQrMap(next);
+        setCardQrMap(nextBlack);
+        setCardWhiteQrMap(nextWhite);
       }
     }
     if (cards.length > 0) buildQrs();
@@ -499,6 +534,64 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     a.click();
     URL.revokeObjectURL(url);
     showBanner('success', `Exported ${list.length} card(s) to NDEF Encoder CSV.`);
+  };
+
+  const handleDownloadSingleQrPng = async (
+    card: NfcCard,
+    colorStyle: QrColorStyle,
+    bgStyle: QrBgStyle
+  ) => {
+    const key = `${card.card_uid}-${colorStyle}-${bgStyle}`;
+    setDownloadingCardKey(key);
+    try {
+      const dataUrl = await generateStyledQrDataUrl(nfcService.getDynamicCardUrl(card.card_uid), {
+        colorStyle,
+        bgStyle,
+        width: 1024,
+        margin: 2,
+      });
+      const suffix = bgStyle === 'transparent' ? 'transparent' : 'solid';
+      downloadDataUrl(dataUrl, `${card.card_uid}-qr-${colorStyle}-${suffix}.png`);
+      showBanner(
+        'success',
+        `Downloaded ${card.card_uid} (${colorStyle === 'white' ? 'White' : 'Black'} QR, ${suffix} 1024px PNG).`
+      );
+    } catch {
+      showBanner('error', `Could not generate PNG for ${card.card_uid}.`);
+    } finally {
+      setDownloadingCardKey(null);
+    }
+  };
+
+  const handleDownloadBatchTransparentZip = async (
+    list: NfcCard[],
+    colorStyle: QrColorStyle
+  ) => {
+    if (list.length === 0) {
+      showBanner('error', 'No NFC cards match the current batch filter.');
+      return;
+    }
+    setIsExportingQrZip(true);
+    try {
+      const batchTag =
+        printBatchFilter !== 'all'
+          ? printBatchFilter.toLowerCase().replace(/[^a-z0-9-]+/g, '-')
+          : printStatusFilter;
+      const zipName = `hte-nfc-qr-${batchTag}-${colorStyle}-transparent-${new Date().toISOString().slice(0, 10)}.zip`;
+      await downloadBatchTransparentPngZip(
+        list.map((c) => ({ cardUid: c.card_uid, url: nfcService.getDynamicCardUrl(c.card_uid) })),
+        colorStyle,
+        zipName
+      );
+      showBanner(
+        'success',
+        `Downloaded ${list.length} separate ${colorStyle === 'white' ? 'White' : 'Black'} transparent PNG(s) in ${zipName}.`
+      );
+    } catch {
+      showBanner('error', 'Failed to package transparent QR PNGs.');
+    } finally {
+      setIsExportingQrZip(false);
+    }
   };
 
   const navigateToPublicTap = (pathSlug: string) => {
@@ -1565,133 +1658,303 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {activeSection === 'print' && (
             <div className="space-y-5">
               {/* Controls bar (hidden on actual print) */}
-              <div className="print-hidden p-4 rounded-xl bg-white dark:bg-[#0B0F1A] border border-slate-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={printStatusFilter}
-                    onChange={(e) => setPrintStatusFilter(e.target.value as 'unactivated' | 'all' | 'active')}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white cursor-pointer"
-                  >
-                    <option value="unactivated">Blank Stock Only ({unactivatedCards.length})</option>
-                    <option value="all">All NFC Units ({cards.length})</option>
-                    <option value="active">Active Units Only ({stats.activeCards})</option>
-                  </select>
+              <div className="print-hidden p-4 rounded-xl bg-white dark:bg-[#0B0F1A] border border-slate-200 dark:border-zinc-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={printStatusFilter}
+                      onChange={(e) => setPrintStatusFilter(e.target.value as 'unactivated' | 'all' | 'active')}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white cursor-pointer"
+                    >
+                      <option value="unactivated">Blank Stock Only ({unactivatedCards.length})</option>
+                      <option value="all">All NFC Units ({cards.length})</option>
+                      <option value="active">Active Units Only ({stats.activeCards})</option>
+                    </select>
 
-                  <select
-                    value={printBatchFilter}
-                    onChange={(e) => setPrintBatchFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white cursor-pointer"
-                  >
-                    <option value="all">All Batches</option>
-                    {batchLabels.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
+                    <select
+                      value={printBatchFilter}
+                      onChange={(e) => setPrintBatchFilter(e.target.value)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white cursor-pointer"
+                    >
+                      <option value="all">All Batches</option>
+                      {batchLabels.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
 
-                  <select
-                    value={printColumns}
-                    onChange={(e) => setPrintColumns(Number(e.target.value) as 2 | 3)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white cursor-pointer"
-                  >
-                    <option value={3}>3 Columns (9-up A4)</option>
-                    <option value={2}>2 Columns (6-up Large)</option>
-                  </select>
+                    <select
+                      value={printColumns}
+                      onChange={(e) => setPrintColumns(Number(e.target.value) as 2 | 3)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#111726] border border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-white cursor-pointer"
+                    >
+                      <option value={3}>3 Columns (9-up A4)</option>
+                      <option value={2}>2 Columns (6-up Large)</option>
+                    </select>
 
-                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 px-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showPrintPins}
-                      onChange={(e) => setShowPrintPins(e.target.checked)}
-                      className="accent-[#FF6B00]"
-                    />
-                    Show 4-Digit PIN
-                  </label>
+                    {/* Black / White QR Mode Selector */}
+                    <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700">
+                      <button
+                        type="button"
+                        onClick={() => setPrintQrColor('black')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                          printQrColor === 'black'
+                            ? 'bg-white text-slate-950 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-950 border border-slate-400 inline-block" />
+                        Black QR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPrintQrColor('white')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                          printQrColor === 'white'
+                            ? 'bg-slate-950 text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <span className="w-2.5 h-2.5 rounded-xs bg-white border border-slate-400 inline-block" />
+                        White QR
+                      </button>
+                    </div>
+
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 px-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showPrintPins}
+                        onChange={(e) => setShowPrintPins(e.target.checked)}
+                        className="accent-[#FF6B00]"
+                      />
+                      Show PIN
+                    </label>
+
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 px-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={printTransparentPreview}
+                        onChange={(e) => setPrintTransparentPreview(e.target.checked)}
+                        className="accent-[#FF6B00]"
+                      />
+                      Transparent Preview
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isExportingQrZip || printableCards.length === 0}
+                      onClick={() => handleDownloadBatchTransparentZip(printableCards, printQrColor)}
+                      className="text-xs font-bold border-slate-300 dark:border-zinc-700"
+                      title="Download every card in this batch as its own separate 1024px transparent PNG inside a ZIP archive"
+                    >
+                      <Layers className="w-3.5 h-3.5 mr-1.5 text-[#FF6B00]" />
+                      {isExportingQrZip
+                        ? 'Packaging PNGs...'
+                        : `All ${printQrColor === 'white' ? 'White' : 'Black'} Transparent PNGs (.zip)`}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleDownloadCsv(printableCards)}
+                      className="text-xs border-slate-300 dark:border-zinc-700"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+                      Encoder CSV ({printableCards.length})
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => window.print()}
+                      className="text-xs font-bold"
+                    >
+                      <Printer className="w-3.5 h-3.5 mr-1.5" />
+                      Print Sheet ({printableCards.length})
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleDownloadCsv(printableCards)}
-                    className="text-xs border-slate-300 dark:border-zinc-700"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-                    Export Encoder CSV ({printableCards.length})
-                  </Button>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => window.print()}
-                    className="text-xs font-bold"
-                  >
-                    <Printer className="w-3.5 h-3.5 mr-1.5" />
-                    Print Sheet ({printableCards.length})
-                  </Button>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-zinc-800/80">
+                  <span>
+                    Switch between <strong className="text-slate-800 dark:text-slate-200">Black QR</strong> (light cards/paper) and <strong className="text-slate-800 dark:text-slate-200">White QR</strong> (black metal/PVC cards). Every unit below also has direct <strong className="text-slate-800 dark:text-slate-200">1024px Transparent PNG</strong> downloads.
+                  </span>
+                  <span className="font-mono text-[10px] uppercase">
+                    Mode: {printQrColor === 'white' ? 'WHITE QR (#FFFFFF)' : 'BLACK QR (#000000)'}
+                  </span>
                 </div>
               </div>
 
               {/* Printable A4 / Letter Grid */}
-              <div className="print-sheet-container p-6 rounded-xl bg-white border border-slate-200 text-slate-900">
-                <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-200">
+              <div
+                className={`print-sheet-container p-6 rounded-xl border transition-colors ${
+                  printQrColor === 'white'
+                    ? 'print-sheet-dark bg-[#090D16] border-zinc-800 text-white'
+                    : 'bg-white border-slate-200 text-slate-900'
+                }`}
+              >
+                <div
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b ${
+                    printQrColor === 'white' ? 'border-zinc-800' : 'border-slate-200'
+                  }`}
+                >
                   <div>
-                    <h2 className="text-base font-bold text-slate-900 font-['Outfit',sans-serif]">
-                      High-Tech Enterprise — NFC Production &amp; Unique Dynamic QR Sheet
+                    <h2
+                      className={`text-base font-bold font-['Outfit',sans-serif] ${
+                        printQrColor === 'white' ? 'text-white' : 'text-slate-900'
+                      }`}
+                    >
+                      High-Tech Enterprise — NFC Production &amp; Unique Dynamic QR Sheet ({printQrColor === 'white' ? 'White QR' : 'Black QR'})
                     </h2>
-                    <p className="text-[11px] font-mono text-slate-500">
+                    <p
+                      className={`text-[11px] font-mono ${
+                        printQrColor === 'white' ? 'text-slate-400' : 'text-slate-500'
+                      }`}
+                    >
                       Generated {new Date().toLocaleDateString()} • Units: {printableCards.length} • 3-Year Free Cloud Hosting Included
                     </p>
                   </div>
-                  <div className="text-right font-mono text-[11px] text-slate-500">
+                  <div
+                    className={`sm:text-right font-mono text-[11px] ${
+                      printQrColor === 'white' ? 'text-slate-400' : 'text-slate-500'
+                    }`}
+                  >
                     <div>Box Setup QR: hightechenterprise.xyz/setup</div>
                     <div>NDEF Pattern: hightechenterprise.xyz/&lt;CARD_UID&gt;</div>
                   </div>
                 </div>
 
                 {printableCards.length === 0 ? (
-                  <div className="py-12 text-center text-sm text-slate-500">
+                  <div
+                    className={`py-12 text-center text-sm ${
+                      printQrColor === 'white' ? 'text-slate-400' : 'text-slate-500'
+                    }`}
+                  >
                     No cards match this filter. Adjust the filter above or mint a new batch.
                   </div>
                 ) : (
                   <div className={`grid gap-4 ${printColumns === 3 ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
-                    {printableCards.map((card) => (
-                      <div
-                        key={card.id}
-                        className="print-card-avoid-break p-4 rounded-xl border border-dashed border-slate-300 bg-white flex flex-col items-center text-center gap-2"
-                      >
-                        <div className="w-full flex items-center justify-between text-[10px] font-mono uppercase text-slate-500">
-                          <span>{PRODUCT_LABELS[card.product_type]}</span>
-                          <span>{card.batch_label || 'STANDARD'}</span>
-                        </div>
+                    {printableCards.map((card) => {
+                      const activeQrSrc =
+                        printQrColor === 'white' ? cardWhiteQrMap[card.card_uid] : cardQrMap[card.card_uid];
+                      const isWhiteMode = printQrColor === 'white';
+                      const qrBoxBgClass = printTransparentPreview
+                        ? isWhiteMode
+                          ? 'qr-transparent-checker-dark border-zinc-700'
+                          : 'qr-transparent-checker-light border-slate-300'
+                        : isWhiteMode
+                          ? 'bg-black border-zinc-700'
+                          : 'bg-white border-slate-200';
+                      const blackKey = `${card.card_uid}-black-transparent`;
+                      const whiteKey = `${card.card_uid}-white-transparent`;
 
-                        {cardQrMap[card.card_uid] ? (
-                          <img
-                            src={cardQrMap[card.card_uid]}
-                            alt={`QR ${card.card_uid}`}
-                            className="w-36 h-36 object-contain border border-slate-200 rounded-lg p-1"
-                          />
-                        ) : (
-                          <div className="w-36 h-36 rounded-lg border border-slate-200 flex items-center justify-center text-xs text-slate-400">
-                            Generating...
+                      return (
+                        <div
+                          key={card.id}
+                          className={`print-card-avoid-break p-4 rounded-xl border border-dashed flex flex-col items-center text-center gap-2 ${
+                            isWhiteMode
+                              ? 'border-zinc-700 bg-[#0D1322] text-white'
+                              : 'border-slate-300 bg-white text-slate-900'
+                          }`}
+                        >
+                          <div
+                            className={`w-full flex items-center justify-between text-[10px] font-mono uppercase ${
+                              isWhiteMode ? 'text-slate-400' : 'text-slate-500'
+                            }`}
+                          >
+                            <span>{PRODUCT_LABELS[card.product_type]}</span>
+                            <span>{card.batch_label || 'STANDARD'}</span>
                           </div>
-                        )}
 
-                        <div className="font-mono text-sm font-black tracking-wider text-slate-900">
-                          {card.card_uid}
-                        </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setModalQrColor(printQrColor);
+                              setModalQrBg('transparent');
+                              setQrPreviewCard(card);
+                            }}
+                            title="Inspect & download high-res QR PNG"
+                            className={`w-36 h-36 rounded-lg border p-1.5 flex items-center justify-center cursor-pointer transition-transform hover:scale-[1.02] ${qrBoxBgClass}`}
+                          >
+                            {activeQrSrc ? (
+                              <img
+                                src={activeQrSrc}
+                                alt={`QR ${card.card_uid} (${printQrColor})`}
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-xs text-slate-400">Generating...</span>
+                            )}
+                          </button>
 
-                        {showPrintPins && (
-                          <div className="px-2.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-800">
-                            PIN: {card.activation_pin}
+                          <div
+                            className={`font-mono text-sm font-black tracking-wider ${
+                              isWhiteMode ? 'text-white' : 'text-slate-900'
+                            }`}
+                          >
+                            {card.card_uid}
                           </div>
-                        )}
 
-                        <div className="text-[10px] font-mono text-slate-500 break-all">
-                          {nfcService.getDynamicCardUrl(card.card_uid)}
+                          {showPrintPins && (
+                            <div
+                              className={`px-2.5 py-0.5 rounded border font-mono text-xs font-bold ${
+                                isWhiteMode
+                                  ? 'bg-zinc-900 border-zinc-700 text-slate-100'
+                                  : 'bg-slate-100 border-slate-200 text-slate-800'
+                              }`}
+                            >
+                              PIN: {card.activation_pin}
+                            </div>
+                          )}
+
+                          <div
+                            className={`text-[10px] font-mono break-all ${
+                              isWhiteMode ? 'text-slate-400' : 'text-slate-500'
+                            }`}
+                          >
+                            {nfcService.getDynamicCardUrl(card.card_uid)}
+                          </div>
+
+                          {/* Individual Transparent PNG Downloads (hidden when printing sheet) */}
+                          <div
+                            className={`print-hidden w-full pt-2 mt-1 border-t grid grid-cols-2 gap-1.5 ${
+                              isWhiteMode ? 'border-zinc-800' : 'border-slate-200'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              disabled={downloadingCardKey === blackKey}
+                              onClick={() => handleDownloadSingleQrPng(card, 'black', 'transparent')}
+                              className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                                isWhiteMode
+                                  ? 'bg-white text-slate-950 border-white hover:bg-slate-200'
+                                  : 'bg-slate-950 text-white border-slate-950 hover:bg-slate-800'
+                              }`}
+                              title="Download 1024x1024 Transparent Black QR PNG"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>{downloadingCardKey === blackKey ? 'Saving...' : 'Black PNG'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={downloadingCardKey === whiteKey}
+                              onClick={() => handleDownloadSingleQrPng(card, 'white', 'transparent')}
+                              className={`py-1.5 px-2 rounded-lg border text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                                isWhiteMode
+                                  ? 'bg-zinc-900 text-white border-zinc-600 hover:border-[#FF6B00]'
+                                  : 'bg-white text-slate-900 border-slate-300 hover:border-[#FF6B00]'
+                              }`}
+                              title="Download 1024x1024 Transparent White QR PNG"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>{downloadingCardKey === whiteKey ? 'Saving...' : 'White PNG'}</span>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -2429,12 +2692,78 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </button>
             </div>
 
-            {cardQrMap[qrPreviewCard.card_uid] && (
-              <div className="p-3 bg-white rounded-xl border border-slate-200 w-fit mx-auto">
+            {/* Black / White & Transparent / Solid switches */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setModalQrColor('black')}
+                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                    modalQrColor === 'black'
+                      ? 'bg-white text-slate-950 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  Black QR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalQrColor('white')}
+                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                    modalQrColor === 'white'
+                      ? 'bg-slate-950 text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  White QR
+                </button>
+              </div>
+              <div className="flex p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setModalQrBg('transparent')}
+                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                    modalQrBg === 'transparent'
+                      ? 'bg-[#FF6B00] text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  Transparent
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalQrBg('solid')}
+                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                    modalQrBg === 'solid'
+                      ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  Solid BG
+                </button>
+              </div>
+            </div>
+
+            {(modalQrColor === 'white' ? cardWhiteQrMap[qrPreviewCard.card_uid] : cardQrMap[qrPreviewCard.card_uid]) && (
+              <div
+                className={`p-3 rounded-xl border w-fit mx-auto ${
+                  modalQrBg === 'transparent'
+                    ? modalQrColor === 'white'
+                      ? 'qr-transparent-checker-dark border-zinc-700'
+                      : 'qr-transparent-checker-light border-slate-300'
+                    : modalQrColor === 'white'
+                      ? 'bg-black border-zinc-700'
+                      : 'bg-white border-slate-200'
+                }`}
+              >
                 <img
-                  src={cardQrMap[qrPreviewCard.card_uid]}
+                  src={
+                    modalQrColor === 'white'
+                      ? cardWhiteQrMap[qrPreviewCard.card_uid]
+                      : cardQrMap[qrPreviewCard.card_uid]
+                  }
                   alt={qrPreviewCard.card_uid}
-                  className="w-52 h-52"
+                  className="w-52 h-52 object-contain"
                 />
               </div>
             )}
@@ -2448,18 +2777,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             </div>
 
-            <div className="flex gap-2">
-              {cardQrMap[qrPreviewCard.card_uid] && (
-                <a
-                  href={cardQrMap[qrPreviewCard.card_uid]}
-                  download={`${qrPreviewCard.card_uid}-dynamic-qr.png`}
-                  className="flex-1 py-2 px-3 rounded-xl bg-[#FF6B00] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download PNG
-                </a>
-              )}
-              <Button variant="outline" size="sm" onClick={() => setQrPreviewCard(null)}>
+            <div className="space-y-2">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => handleDownloadSingleQrPng(qrPreviewCard, modalQrColor, modalQrBg)}
+                className="w-full text-xs font-bold"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5" />
+                Download {modalQrColor === 'white' ? 'White' : 'Black'}{' '}
+                {modalQrBg === 'transparent' ? 'Transparent' : 'Solid'} PNG (1024px)
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setQrPreviewCard(null)} className="w-full text-xs">
                 Close
               </Button>
             </div>
