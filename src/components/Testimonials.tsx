@@ -1,5 +1,6 @@
 import React from 'react';
 import { TESTIMONIALS_DATA, COMPANY_INFO } from '../data/mockData';
+import { SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { useLanguage } from '../context/LanguageContext';
 import { Star, CheckCircle, Quote, ThumbsUp, Sparkles, MessageCircle } from 'lucide-react';
 
@@ -49,11 +50,12 @@ export const Testimonials: React.FC = () => {
       rating: 5,
       reviewText: 'ShopFlow™ নিশ্চিতভাবেই বাংলাদেশের সবচেয়ে দ্রুতগতির আধুনিক ই-কমার্স প্ল্যাটফর্ম। আমাদের মোবাইল কনভার্সন রেট ৩৪% বেড়েছে এবং ১-ট্যাপ হোয়াটসঅ্যাপ চেকআউট ও সরাসরি কুরিয়ার সিঙ্কের কারণে সারা বাংলাদেশে পার্সেল ডেলিভারি একদম সহজ হয়ে গেছে।',
       verified: true,
-      businessType: 'ফ্যাশন ও ক্লোদিং ব্র্যান্ড'
+      businessType: 'ফ্যাশন ও ক্লোদিং ব্র্যান্ড',
+      hidden: !SHOW_URBAN_BEAST_BD
     }
   ];
 
-  const items = language === 'bn' ? bnTestimonials : TESTIMONIALS_DATA;
+  const items = (language === 'bn' ? bnTestimonials : TESTIMONIALS_DATA).filter((item) => !item.hidden);
 
   return (
     <section id="testimonials" className="py-24 bg-slate-100/70 dark:bg-[#080B12] relative overflow-hidden transition-colors">

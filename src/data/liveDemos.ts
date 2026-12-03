@@ -1,5 +1,8 @@
 import { LiveDemoItem } from '../types';
 
+// Toggle to true to restore Urban Beast BD across the entire website
+export const SHOW_URBAN_BEAST_BD = false;
+
 export interface ShopflowWebsiteDemo {
   id: string;
   name: string;
@@ -10,6 +13,7 @@ export interface ShopflowWebsiteDemo {
   previewImageUrl: string;
   metrics: string;
   tags: string[];
+  hidden?: boolean;
 }
 
 export const SHOPFLOW_WEBSITES_DEMO: ShopflowWebsiteDemo[] = [
@@ -22,7 +26,8 @@ export const SHOPFLOW_WEBSITES_DEMO: ShopflowWebsiteDemo[] = [
     description: 'Trendy streetwear storefront with dynamic lookbook, fast mobile checkout, and automated courier sync.',
     previewImageUrl: 'https://kuddus-vai.github.io/Urban-Beast-BD-/banners/702919686_1508813661029736_2615736338465446558_n.jpeg',
     metrics: '0.68s First Contentful Paint',
-    tags: ['★ Featured eCommerce', 'Streetwear', '1-Tap Checkout', 'Steadfast/Pathao Sync']
+    tags: ['★ Featured eCommerce', 'Streetwear', '1-Tap Checkout', 'Steadfast/Pathao Sync'],
+    hidden: !SHOW_URBAN_BEAST_BD
   },
   {
     id: 'optimum-power',
@@ -198,7 +203,8 @@ export const LIVE_DEMOS_DATA: LiveDemoItem[] = [
       'Bold dark-mode urban aesthetics crafted for viral Facebook & Instagram ad campaigns',
       'Frictionless mobile ordering with instant WhatsApp delivery confirmation',
       'Automated Steadfast and Pathao courier dispatch readiness'
-    ]
+    ],
+    hidden: !SHOW_URBAN_BEAST_BD
   },
   {
     id: 'demo-one-outfit',

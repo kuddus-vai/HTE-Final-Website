@@ -1,4 +1,5 @@
 import { ServiceItem, ProductItem, PricingPlan, TestimonialItem, OfficeLocation, SideProjectItem } from '../types';
+import { SHOW_URBAN_BEAST_BD } from './liveDemos';
 
 export const COMPANY_INFO = {
   name: 'High-Tech Enterprise',
@@ -314,7 +315,8 @@ export const TESTIMONIALS_DATA: TestimonialItem[] = [
     rating: 5,
     reviewText: 'ShopFlow™ is hands-down the fastest eCommerce platform in Bangladesh. Our mobile conversion rates shot up by 34%, and 1-tap WhatsApp checkout coupled with direct courier sync made nationwide parcel fulfillment effortless.',
     verified: true,
-    businessType: 'Streetwear & Apparel eCommerce'
+    businessType: 'Streetwear & Apparel eCommerce',
+    hidden: !SHOW_URBAN_BEAST_BD
   }
 ];
 

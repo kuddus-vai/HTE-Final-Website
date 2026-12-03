@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PageId, LiveDemoItem } from '../types';
-import { LIVE_DEMOS_DATA } from '../data/liveDemos';
+import { LIVE_DEMOS_DATA, SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { COMPANY_INFO } from '../data/mockData';
 import { 
   Play, 
@@ -33,26 +33,30 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
   onLaunchLiveDemo
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [spotlightTab, setSpotlightTab] = useState<'urban-beast' | 'optimum'>('urban-beast');
+  const [spotlightTab, setSpotlightTab] = useState<'urban-beast' | 'optimum'>(
+    SHOW_URBAN_BEAST_BD ? 'urban-beast' : 'optimum'
+  );
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const visibleDemos = LIVE_DEMOS_DATA.filter((d) => !d.hidden);
+
   const categories = [
-    { id: 'all', label: 'All Systems', count: LIVE_DEMOS_DATA.length },
-    { id: 'websites', label: 'Live Client Websites', count: LIVE_DEMOS_DATA.filter(d => d.category === 'websites').length },
-    { id: 'intelligence', label: 'Cyber-Threat & Intelligence', count: LIVE_DEMOS_DATA.filter(d => d.category === 'intelligence').length },
-    { id: 'whatsapp', label: 'WhatsApp AI Bots', count: LIVE_DEMOS_DATA.filter(d => d.category === 'whatsapp').length },
-    { id: 'software', label: 'Enterprise & POS Software', count: LIVE_DEMOS_DATA.filter(d => d.category === 'software').length },
+    { id: 'all', label: 'All Systems', count: visibleDemos.length },
+    { id: 'websites', label: 'Live Client Websites', count: visibleDemos.filter(d => d.category === 'websites').length },
+    { id: 'intelligence', label: 'Cyber-Threat & Intelligence', count: visibleDemos.filter(d => d.category === 'intelligence').length },
+    { id: 'whatsapp', label: 'WhatsApp AI Bots', count: visibleDemos.filter(d => d.category === 'whatsapp').length },
+    { id: 'software', label: 'Enterprise & POS Software', count: visibleDemos.filter(d => d.category === 'software').length },
   ];
 
-  const featuredUrbanBeast = LIVE_DEMOS_DATA.find(d => d.id === 'demo-urban-beast-bd') || LIVE_DEMOS_DATA[4] || LIVE_DEMOS_DATA[0];
-  const featuredOptimum = LIVE_DEMOS_DATA.find(d => d.id === 'demo-optimum-power') || LIVE_DEMOS_DATA[1];
-  const websiteDemos = LIVE_DEMOS_DATA.filter(d => d.category === 'websites');
-  const intelligenceDemo = LIVE_DEMOS_DATA.find(d => d.category === 'intelligence') || LIVE_DEMOS_DATA[0];
-  const automationDemos = LIVE_DEMOS_DATA.filter(d => d.category === 'whatsapp' || d.category === 'software');
+  const featuredUrbanBeast = LIVE_DEMOS_DATA.find(d => d.id === 'demo-urban-beast-bd') || visibleDemos[0];
+  const featuredOptimum = visibleDemos.find(d => d.id === 'demo-optimum-power') || visibleDemos[1] || visibleDemos[0];
+  const websiteDemos = visibleDemos.filter(d => d.category === 'websites');
+  const intelligenceDemo = visibleDemos.find(d => d.category === 'intelligence') || visibleDemos[0];
+  const automationDemos = visibleDemos.filter(d => d.category === 'whatsapp' || d.category === 'software');
 
   const filteredDemos = selectedCategory === 'all'
-    ? LIVE_DEMOS_DATA
-    : LIVE_DEMOS_DATA.filter(d => d.category === selectedCategory);
+    ? visibleDemos
+    : visibleDemos.filter(d => d.category === selectedCategory);
 
   const handleCopyLink = (demo: LiveDemoItem, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -241,7 +245,9 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
         <div className="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left">
           <div className="p-3 rounded-xl bg-white dark:bg-[#0E1424] border border-slate-200 dark:border-white/10 shadow-xs">
             <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 uppercase">Featured Flagships</div>
-            <div className="text-base sm:text-lg font-mono font-bold text-[#D45500] dark:text-[#FFA149]">Urban Beast & Optimum</div>
+            <div className="text-base sm:text-lg font-mono font-bold text-[#D45500] dark:text-[#FFA149]">
+              {SHOW_URBAN_BEAST_BD ? 'Urban Beast & Optimum' : 'Optimum & AumEcho'}
+            </div>
           </div>
           <div className="p-3 rounded-xl bg-white dark:bg-[#0E1424] border border-slate-200 dark:border-white/10 shadow-xs">
             <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 uppercase">Live Client Deployments</div>
@@ -265,17 +271,19 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">Spotlight Flagship:</span>
             <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-[#0B101D] border border-slate-200 dark:border-white/10 shadow-xs">
-              <button
-                onClick={() => setSpotlightTab('urban-beast')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  spotlightTab === 'urban-beast'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <span>🔥 Urban Beast BD</span>
-                <span className="text-[10px] font-mono opacity-80">eCommerce Flagship</span>
-              </button>
+              {SHOW_URBAN_BEAST_BD && (
+                <button
+                  onClick={() => setSpotlightTab('urban-beast')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    spotlightTab === 'urban-beast'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>🔥 Urban Beast BD</span>
+                  <span className="text-[10px] font-mono opacity-80">eCommerce Flagship</span>
+                </button>
+              )}
               <button
                 onClick={() => setSpotlightTab('optimum')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -291,12 +299,12 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
           </div>
 
           <div className="text-xs font-mono text-slate-500 dark:text-slate-400 hidden sm:block">
-            {spotlightTab === 'urban-beast' ? 'ShopFlow™ Streetwear Apparel & Drop Commerce' : 'Dhaka 1217 • Heavy Power Grid'}
+            {SHOW_URBAN_BEAST_BD && spotlightTab === 'urban-beast' ? 'ShopFlow™ Streetwear Apparel & Drop Commerce' : 'Dhaka 1217 • Heavy Power Grid'}
           </div>
         </div>
 
         {/* Urban Beast BD Spotlight Banner */}
-        {spotlightTab === 'urban-beast' ? (
+        {SHOW_URBAN_BEAST_BD && spotlightTab === 'urban-beast' ? (
           <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-amber-50/90 via-orange-50/50 to-white dark:from-[#140D04] dark:via-[#1F1407] dark:to-[#0A0703] border-2 border-amber-500/60 relative overflow-hidden shadow-sm dark:shadow-2xl shadow-amber-500/10 transition-all duration-300">
             <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/15 rounded-full blur-3xl pointer-events-none"></div>
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">

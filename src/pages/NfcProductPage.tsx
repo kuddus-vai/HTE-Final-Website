@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PageId } from '../types';
+import { SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../components/ui/card';
@@ -65,8 +66,8 @@ export const NfcProductPage: React.FC<NfcProductPageProps> = ({ onNavigate, onOp
       badgeColor: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10',
       tagline: 'Multiply your Google Maps 5-star ratings right at the cashier counter.',
       description: 'Designed for restaurants, cafes, dental clinics, beauty salons, and retail showrooms. Customers simply tap their phone at the counter or scan the high-contrast QR code to open your verified Google Review form in 1 second.',
-      demoSlug: 'urban-beast-review',
-      demoLabel: 'View Review Stand (/urban-beast-review)',
+      demoSlug: SHOW_URBAN_BEAST_BD ? 'urban-beast-review' : '',
+      demoLabel: SHOW_URBAN_BEAST_BD ? 'View Review Stand (/urban-beast-review)' : '',
       specs: [
         'Ultra-durable Crystal Acrylic or Walnut Wood base',
         'Anti-interference Ferrite shielding for metal desks',
@@ -264,15 +265,22 @@ export const NfcProductPage: React.FC<NfcProductPageProps> = ({ onNavigate, onOp
               </div>
 
               <div className="p-6 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <button
-                  type="button"
-                  onClick={() => handleTestDemo(prod.demoSlug)}
-                  className="text-xs text-[#FF6B00] hover:text-orange-600 dark:hover:text-orange-400 font-semibold inline-flex items-center gap-1.5 transition-colors group-hover:underline"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>{prod.demoLabel}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                {prod.demoSlug ? (
+                  <button
+                    type="button"
+                    onClick={() => handleTestDemo(prod.demoSlug)}
+                    className="text-xs text-[#FF6B00] hover:text-orange-600 dark:hover:text-orange-400 font-semibold inline-flex items-center gap-1.5 transition-colors group-hover:underline"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>{prod.demoLabel}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                    <span>Instant Counter Setup Included</span>
+                  </span>
+                )}
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <Button
@@ -343,14 +351,14 @@ export const NfcProductPage: React.FC<NfcProductPageProps> = ({ onNavigate, onOp
           <div className="max-w-2xl space-y-4 relative z-10">
             <span className="text-xs font-semibold text-[#FF6B00] uppercase tracking-wider">Test Drive Live Profiles</span>
             <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white font-['Outfit',sans-serif]">
-              Try Any of the 4 Live Presets Right Now
+              Try Any of the {SHOW_URBAN_BEAST_BD ? '4' : '3'} Live Presets Right Now
             </h2>
             <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
               Experience the exact interface your clients will see when they tap your card or scan your counter stand.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8 relative z-10">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${SHOW_URBAN_BEAST_BD ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 mt-8 relative z-10`}>
             <button
               type="button"
               onClick={() => handleTestDemo('avimistry')}
@@ -364,18 +372,20 @@ export const NfcProductPage: React.FC<NfcProductPageProps> = ({ onNavigate, onOp
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Avi Mistry • Lead Architect & Director</p>
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleTestDemo('urban-beast-review')}
-              className="p-4 rounded-xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 text-left transition-all shadow-xs group"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Google Review Stand</span>
-                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors" />
-              </div>
-              <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">/urban-beast-review</div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Urban Beast Fitness Club & Cafe</p>
-            </button>
+            {SHOW_URBAN_BEAST_BD && (
+              <button
+                type="button"
+                onClick={() => handleTestDemo('urban-beast-review')}
+                className="p-4 rounded-xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 text-left transition-all shadow-xs group"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Google Review Stand</span>
+                  <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors" />
+                </div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">/urban-beast-review</div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Urban Beast Fitness Club & Cafe</p>
+              </button>
+            )}
 
             <button
               type="button"

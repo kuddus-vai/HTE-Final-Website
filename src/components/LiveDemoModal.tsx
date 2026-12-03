@@ -189,7 +189,7 @@ export const LiveDemoModal: React.FC<LiveDemoModalProps> = ({ demo, onClose, onO
                 <span className="font-bold text-white text-[11px]">Live Client Sites:</span>
               </div>
               <div className="flex flex-wrap items-center gap-1">
-                {SHOPFLOW_WEBSITES_DEMO.map((site) => {
+                {SHOPFLOW_WEBSITES_DEMO.filter((site) => !site.hidden).map((site) => {
                   const isActive = currentUrl === site.url;
                   return (
                     <button

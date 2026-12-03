@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { COMPANY_INFO, PRICING_DATA, SERVICES_DATA } from '../data/mockData';
+import { SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { useLanguage } from '../context/LanguageContext';
 import { submitQuoteToGmail, PRIMARY_GMAIL } from '../services/quoteService';
 import { 
@@ -154,7 +155,9 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     title: 'Client Websites & Live Portfolio',
     titleBn: 'ক্লায়েন্ট ওয়েবসাইট ও পোর্টফোলিও',
     tag: '6+ Live Sites',
-    description: 'Explore live client websites: Optimum Power, Druto Bazar BD (Grocery), Urban Beast BD, One Outfit & more.',
+    description: SHOW_URBAN_BEAST_BD
+      ? 'Explore live client websites: Optimum Power, Druto Bazar BD (Grocery), Urban Beast BD, One Outfit & more.'
+      : 'Explore live client websites: Optimum Power, Druto Bazar BD (Grocery), One Outfit, AumEcho & more.',
     descriptionBn: 'আমাদের তৈরি করা বাস্তব ক্লায়েন্ট ওয়েবসাইট, গ্রোসারি শপ ও লাইভ ডেমো দেখুন।',
     query: 'Show me your previous client websites and portfolio'
   },
@@ -537,11 +540,39 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({ onOpenDemoMo
 
     // 12. PORTFOLIO & CLIENT WEBSITES DEMO
     if (q.includes('portfolio') || q.includes('client site') || q.includes('work') || q.includes('previous') || q.includes('project') || q.includes('grocery') || q.includes('druto bazar') || q.includes('druto') || q.includes('youtube') || q.includes('aumecho') || q.includes('sanctuary') || q.includes('channel') || q.includes('ইউটিউব') || q.includes('বাজার') || q.includes('মুদি') || q.includes('গ্রোসারি') || q.includes('পর্টফোলিও') || q.includes('আগের কাজ') || q.includes('ক্লায়েন্ট') || q.includes('ওয়েবসাইট') || q.includes('urban beast') || q.includes('optimum') || q.includes('secret style') || q.includes('one outfit') || q.includes('awesome point') || q.includes('pureflow') || q.includes('wpl')) {
+      const portfolioSitesEn = [
+        { text: '**WPL PureFlow USA**: https://usa-pureflow.pages.dev/ (Liquid Futurism & Water Tech)', hidden: false },
+        { text: '**AumEcho Sanctuary**: https://aumecho-sanctuary.pages.dev/ (YouTube Channel Website & Vedic Audio Hub)', hidden: false },
+        { text: '**Optimum Power Engineering**: https://optimumpowerengineering.com/ (Heavy Industrial Engineering)', hidden: false },
+        { text: '**Druto Bazar BD**: https://kuddus-vai.github.io/Druto-Bazar-BD/ (Online Grocery & Daily Essentials)', hidden: false },
+        { text: '**Urban Beast BD**: https://kuddus-vai.github.io/Urban-Beast-BD-/ (Streetwear & Apparel)', hidden: !SHOW_URBAN_BEAST_BD },
+        { text: '**One Outfit**: https://kuddus-vai.github.io/One-Outfit/ (Modern Fashion Store)', hidden: false },
+        { text: '**Secret Style BD**: https://kuddus-vai.github.io/Secret-Style-BD/ (Exclusive Boutique)', hidden: false },
+        { text: '**Awesome Point**: https://kuddus-vai.github.io/Awesome-Point/ (Multi-Product Retail)', hidden: false },
+        { text: '**Pulse Monitor**: https://monitor.hightechenterprise.xyz/ (Official Telemetry Lab)', hidden: false },
+      ].filter((s) => !s.hidden);
+
+      const bnDigits = ['১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      const portfolioSitesBn = [
+        { text: '**WPL পিওরফ্লো ইউএসএ**: https://usa-pureflow.pages.dev/ (লিকুইড ফিউচারিজম ও ওয়াটার টেক)', hidden: false },
+        { text: '**আউমইকো স্যাঙ্কচুয়ারি**: https://aumecho-sanctuary.pages.dev/ (ইউটিউব চ্যানেল ওয়েবসাইট ও মেডিটেশন অডিও হাব)', hidden: false },
+        { text: '**অপটিমাম পাওয়ার ইঞ্জিনিয়ারিং**: https://optimumpowerengineering.com/ (ইন্ডাস্ট্রিয়াল সাবস্টেশন ইঞ্জিনিয়ারিং)', hidden: false },
+        { text: '**দ্রুত বাজার বিডি**: https://kuddus-vai.github.io/Druto-Bazar-BD/ (অনলাইন গ্রোসারি ও সুপারস্টোর)', hidden: false },
+        { text: '**আরবান বিস্ট বিডি**: https://kuddus-vai.github.io/Urban-Beast-BD-/ (স্ট্রিটওয়্যার ও ফ্যাশন ই-কমার্স)', hidden: !SHOW_URBAN_BEAST_BD },
+        { text: '**ওয়ান আউটফিট**: https://kuddus-vai.github.io/One-Outfit/ (মডার্ন ফ্যাশন বুটিক)', hidden: false },
+        { text: '**সিক্রেট স্টাইল বিডি**: https://kuddus-vai.github.io/Secret-Style-BD/ (এক্সক্লুসিভ লাক্সারি স্টোর)', hidden: false },
+        { text: '**অসাম পয়েন্ট**: https://kuddus-vai.github.io/Awesome-Point/ (মাল্টি-ক্যাটাগরি রিটেইল)', hidden: false },
+        { text: '**পালস মনিটর**: https://monitor.hightechenterprise.xyz/ (২৪/৭ আপটাইম মনিটর)', hidden: false },
+      ].filter((s) => !s.hidden);
+
+      const enListText = portfolioSitesEn.map((s, idx) => `${idx + 1}. ${s.text}`).join('\n');
+      const bnListText = portfolioSitesBn.map((s, idx) => `${bnDigits[idx] || idx + 1}. ${s.text}`).join('\n');
+
       return {
         sender: 'bot',
         text: lang === 'en'
-          ? `🌐 **Real Client Websites & Live Portfolio**:\n\nExplore our recently engineered client web portals, YouTube channel platforms, and eCommerce storefronts:\n\n1. **WPL PureFlow USA**: https://usa-pureflow.pages.dev/ (Liquid Futurism & Water Tech)\n2. **AumEcho Sanctuary**: https://aumecho-sanctuary.pages.dev/ (YouTube Channel Website & Vedic Audio Hub)\n3. **Optimum Power Engineering**: https://optimumpowerengineering.com/ (Heavy Industrial Engineering)\n4. **Druto Bazar BD**: https://kuddus-vai.github.io/Druto-Bazar-BD/ (Online Grocery & Daily Essentials)\n5. **Urban Beast BD**: https://kuddus-vai.github.io/Urban-Beast-BD-/ (Streetwear & Apparel)\n6. **One Outfit**: https://kuddus-vai.github.io/One-Outfit/ (Modern Fashion Store)\n7. **Secret Style BD**: https://kuddus-vai.github.io/Secret-Style-BD/ (Exclusive Boutique)\n8. **Awesome Point**: https://kuddus-vai.github.io/Awesome-Point/ (Multi-Product Retail)\n9. **Pulse Monitor**: https://monitor.hightechenterprise.xyz/ (Official Telemetry Lab)\n\nAll platforms feature sub-second loading, responsive mobile designs, and seamless WhatsApp ordering!`
-          : `🌐 **আমাদের বাস্তব ক্লায়েন্ট ওয়েবসাইট ও লাইভ পোর্টফোলিও**:\n\nআমাদের তৈরি করা সাম্প্রতিক কিছু সফল ক্লায়েন্ট ওয়েবসাইট, ইউটিউব চ্যানেল প্ল্যাটফর্ম ও লাইভ ডেমো দেখুন:\n\n১. **WPL পিওরফ্লো ইউএসএ**: https://usa-pureflow.pages.dev/ (লিকুইড ফিউচারিজম ও ওয়াটার টেক)\n২. **আউমইকো স্যাঙ্কচুয়ারি**: https://aumecho-sanctuary.pages.dev/ (ইউটিউব চ্যানেল ওয়েবসাইট ও মেডিটেশন অডিও হাব)\n৩. **অপটিমাম পাওয়ার ইঞ্জিনিয়ারিং**: https://optimumpowerengineering.com/ (ইন্ডাস্ট্রিয়াল সাবস্টেশন ইঞ্জিনিয়ারিং)\n৪. **দ্রুত বাজার বিডি**: https://kuddus-vai.github.io/Druto-Bazar-BD/ (অনলাইন গ্রোসারি ও সুপারস্টোর)\n৫. **আরবান বিস্ট বিডি**: https://kuddus-vai.github.io/Urban-Beast-BD-/ (স্ট্রিটওয়্যার ও ফ্যাশন ই-কমার্স)\n৬. **ওয়ান আউটফিট**: https://kuddus-vai.github.io/One-Outfit/ (মডার্ন ফ্যাশন বুটিক)\n৭. **সিক্রেট স্টাইল বিডি**: https://kuddus-vai.github.io/Secret-Style-BD/ (এক্সক্লুসিভ লাক্সারি স্টোর)\n৮. **অসাম পয়েন্ট**: https://kuddus-vai.github.io/Awesome-Point/ (মাল্টি-ক্যাটাগরি রিটেইল)\n৯. **পালস মনিটর**: https://monitor.hightechenterprise.xyz/ (২৪/৭ আপটাইম মনিটর)\n\nপ্রত্যেকটি সাইট বিদ্যুৎগতিতে লোড হয় এবং সরাসরি ইন্টার‍্যাক্টিভ সিমুলেটরে টেস্ট করা যায়!`,
+          ? `🌐 **Real Client Websites & Live Portfolio**:\n\nExplore our recently engineered client web portals, YouTube channel platforms, and eCommerce storefronts:\n\n${enListText}\n\nAll platforms feature sub-second loading, responsive mobile designs, and seamless WhatsApp ordering!`
+          : `🌐 **আমাদের বাস্তব ক্লায়েন্ট ওয়েবসাইট ও লাইভ পোর্টফোলিও**:\n\nআমাদের তৈরি করা সাম্প্রতিক কিছু সফল ক্লায়েন্ট ওয়েবসাইট, ইউটিউব চ্যানেল প্ল্যাটফর্ম ও লাইভ ডেমো দেখুন:\n\n${bnListText}\n\nপ্রত্যেকটি সাইট বিদ্যুৎগতিতে লোড হয় এবং সরাসরি ইন্টার‍্যাক্টিভ সিমুলেটরে টেস্ট করা যায়!`,
         cardType: 'tech',
         quickReplies: [
           lang === 'en' ? '🎁 Request Free Prototype' : '🎁 ফ্রি ডেমো রিকোয়েস্ট',

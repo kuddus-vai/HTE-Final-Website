@@ -1,4 +1,5 @@
 import { Language } from '../context/LanguageContext';
+import { SHOW_URBAN_BEAST_BD } from './liveDemos';
 
 export interface TranslationDictionary {
   navbar: {
@@ -450,7 +451,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         description: 'ভারী ও ধীরগতির টেমপ্লেট নয় — প্রতিটি ওয়েবসাইট আমরা আধুনিক আর্কিটেকচারে কাস্টম তৈরি করি, যেন ০.৫ সেকেন্ডের মধ্যে লোড হয় এবং প্রতিটি ভিজিটরকে ক্রেতায় রূপান্তর করে।',
         helperText: 'ডেস্কটপে একসাথে ৩টি প্রজেক্ট প্রদর্শিত · ড্র্যাগ করুন বা তীর চিহ্নে ক্লিক করে দেখুন',
         activeSitesLabel: 'সক্রিয় লাইভ প্রোডাকশন সাইট:',
-        activeSitesList: 'দ্রুত বাজার · অমইকো (ইউটিউব) · আরবান বিস্ট · ওয়ান আউটফিট · সিক্রেট স্টাইল · অসাম পয়েন্ট',
+        activeSitesList: SHOW_URBAN_BEAST_BD
+          ? 'দ্রুত বাজার · অমইকো (ইউটিউব) · আরবান বিস্ট · ওয়ান আউটফিট · সিক্রেট স্টাইল · অসাম পয়েন্ট'
+          : 'দ্রুত বাজার · অমইকো (ইউটিউব) · ওয়ান আউটফিট · সিক্রেট স্টাইল · অসাম পয়েন্ট',
         launchSimulatorText: 'যেকোনো প্রজেক্টের ইন্টারঅ্যাকটিভ সিমুলেটর চালু করুন'
       },
       automationPillars: {
@@ -736,7 +739,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         description: 'We engineer custom digital flagships from scratch. No bloated WordPress themes or fragile third-party plugins — only sub-second Next.js architectures, fluid micro-interactions, and conversion-engineered UX.',
         helperText: 'Showing min. 3 in a row on Desktop · Drag or use arrows to slide',
         activeSitesLabel: 'Active Production Sites:',
-        activeSitesList: 'Druto Bazar · AumEcho (YouTube) · Urban Beast · One Outfit · Secret Style · Awesome Point',
+        activeSitesList: SHOW_URBAN_BEAST_BD
+          ? 'Druto Bazar · AumEcho (YouTube) · Urban Beast · One Outfit · Secret Style · Awesome Point'
+          : 'Druto Bazar · AumEcho (YouTube) · One Outfit · Secret Style · Awesome Point',
         launchSimulatorText: 'Launch Interactive Simulator for any project'
       },
       automationPillars: {

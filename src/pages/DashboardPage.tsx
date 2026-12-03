@@ -4,6 +4,7 @@ import { PageId } from '../types';
 import { NfcProfile, NfcCard, NfcUser, NfcProductType, NfcSocialLink, NfcProfileThemeId, NfcProfileThemeMode } from '../types/nfc';
 import { NFC_PROFILE_THEMES, resolveProfileThemeConfig, getSignatureColorForTheme, SOCIAL_PLATFORM_META } from '../data/nfcProfileThemes';
 import { getCardHostingInfo, nfcService, normalizeSocialLinkUrl } from '../services/nfcService';
+import { SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { downloadVCard } from '../utils/vcard';
 import { DashboardWidget } from '../components/DashboardWidget';
 import { MobileProfilePreview } from '../components/MobileProfilePreview';
@@ -2218,7 +2219,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentUser, onNav
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Avi Mistry or Urban Beast Cafe"
+                  placeholder={SHOW_URBAN_BEAST_BD ? 'e.g. Avi Mistry or Urban Beast Cafe' : 'e.g. Avi Mistry or Studio Cafe'}
                   value={newProfName}
                   onChange={(e) => setNewProfName(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"

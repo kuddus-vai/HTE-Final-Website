@@ -44,6 +44,7 @@ export interface TestimonialItem {
   reviewText: string;
   verified: boolean;
   businessType: string;
+  hidden?: boolean;
 }
 
 export interface ChatMessage {
@@ -99,6 +100,7 @@ export interface LiveDemoItem {
   previewType: 'interactive-whatsapp' | 'interactive-store' | 'interactive-pos' | 'interactive-crm' | 'iframe';
   previewImageUrl?: string;
   caseStudyHighlights: string[];
+  hidden?: boolean;
 }
 
 export interface SideProjectItem {

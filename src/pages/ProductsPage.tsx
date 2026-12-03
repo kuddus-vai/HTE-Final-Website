@@ -34,17 +34,20 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<string>('flowpulse');
 
+  const visibleLiveDemos = LIVE_DEMOS_DATA.filter((d) => !d.hidden);
+  const visibleShopflowDemos = SHOPFLOW_WEBSITES_DEMO.filter((s) => !s.hidden);
+
   // Find demo corresponding to product if available
   const getProductDemo = (productId: string): LiveDemoItem => {
     switch (productId) {
       case 'flowpulse':
-        return LIVE_DEMOS_DATA.find(d => d.id === 'demo-flowpulse-whatsapp') || LIVE_DEMOS_DATA[0];
+        return visibleLiveDemos.find(d => d.id === 'demo-flowpulse-whatsapp') || visibleLiveDemos[0];
       case 'shopflow':
-        return LIVE_DEMOS_DATA.find(d => d.id === 'demo-shopflow-ecommerce') || LIVE_DEMOS_DATA[1];
+        return visibleLiveDemos.find(d => d.id === 'demo-shopflow-ecommerce') || visibleLiveDemos[1] || visibleLiveDemos[0];
       case 'smartpos':
-        return LIVE_DEMOS_DATA.find(d => d.id === 'demo-smartpos-cloud') || LIVE_DEMOS_DATA[2];
+        return visibleLiveDemos.find(d => d.id === 'demo-smartpos-cloud') || visibleLiveDemos[2] || visibleLiveDemos[0];
       default:
-        return LIVE_DEMOS_DATA.find(d => d.id === 'demo-workflowai-optimizer') || LIVE_DEMOS_DATA[3];
+        return visibleLiveDemos.find(d => d.id === 'demo-workflowai-optimizer') || visibleLiveDemos[3] || visibleLiveDemos[0];
     }
   };
 
@@ -142,12 +145,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           <span>ShopFlow™ Client Websites & Live Demos:</span>
                         </span>
                         <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/30 font-mono font-medium">
-                          {SHOPFLOW_WEBSITES_DEMO.length} Live Deployments
+                          {visibleShopflowDemos.length} Live Deployments
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {SHOPFLOW_WEBSITES_DEMO.map((site) => {
-                          const siteDemo = LIVE_DEMOS_DATA.find(d => d.liveDemoUrl === site.url) || matchedDemo;
+                        {visibleShopflowDemos.map((site) => {
+                          const siteDemo = visibleLiveDemos.find(d => d.liveDemoUrl === site.url) || matchedDemo;
                           return (
                             <div 
                               key={site.id}

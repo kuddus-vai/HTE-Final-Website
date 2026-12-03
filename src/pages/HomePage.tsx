@@ -8,7 +8,7 @@ import { PricingSection } from '../components/PricingSection';
 import { FaqAccordion } from '../components/FaqAccordion';
 import { ContactSection } from '../components/ContactSection';
 import { PageId, LiveDemoItem } from '../types';
-import { LIVE_DEMOS_DATA } from '../data/liveDemos';
+import { LIVE_DEMOS_DATA, SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { COMPANY_INFO } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
 import { TRANSLATIONS } from '../data/translations';
@@ -76,6 +76,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       metric1Value: language === 'bn' ? '০.৬৮ সেকেন্ড' : '0.68s FCP',
       metric2Label: t.carousel.conversionGain,
       metric2Value: language === 'bn' ? '+৩৪% কনভার্সন বৃদ্ধি' : '+34% Conversions',
+      hidden: !SHOW_URBAN_BEAST_BD,
     },
     {
       item: optimumDemo,
@@ -140,8 +141,11 @@ export const HomePage: React.FC<HomePageProps> = ({
       metric1Value: language === 'bn' ? '০.৫৯ সেকেন্ড' : '0.59s FCP',
       metric2Label: t.carousel.conversionGain,
       metric2Value: language === 'bn' ? '+৪১% মোবাইল অর্ডার' : '+41% Mobile Orders',
+      hidden: false,
     }
   ];
+
+  const visibleFeaturedProjects = featuredProjects.filter((p) => !p.hidden && !p.item?.hidden);
 
   const updateScrollState = () => {
     if (!carouselRef.current) return;
@@ -153,7 +157,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     if (firstCard) {
       const cardWidthWithGap = firstCard.offsetWidth + 24; // 24px is gap-6
       const currentIndex = Math.round(scrollLeft / cardWidthWithGap);
-      setActiveCardIndex(Math.min(featuredProjects.length - 1, Math.max(0, currentIndex)));
+      setActiveCardIndex(Math.min(visibleFeaturedProjects.length - 1, Math.max(0, currentIndex)));
     }
   };
 
@@ -281,7 +285,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="flex gap-6 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 -mx-1"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
-            {featuredProjects.map((project) => {
+            {visibleFeaturedProjects.map((project) => {
               const BadgeIcon = project.badgeIcon;
               return (
                 <div
@@ -374,7 +378,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Carousel Pagination & Indicator Controls */}
           <div className="mt-6 flex items-center justify-center gap-4 px-2">
             <div className="flex items-center gap-2">
-              {featuredProjects.map((_, idx) => (
+              {visibleFeaturedProjects.map((_, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleScrollToIndex(idx)}
@@ -391,7 +395,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-zinc-400 pl-2 border-l border-slate-200 dark:border-white/10">
               <span className="text-slate-900 dark:text-white font-bold">{activeCardIndex + 1}</span>
               <span>/</span>
-              <span>{featuredProjects.length}</span>
+              <span>{visibleFeaturedProjects.length}</span>
             </div>
           </div>
         </div>

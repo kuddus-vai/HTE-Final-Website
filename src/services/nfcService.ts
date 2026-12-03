@@ -14,6 +14,7 @@ import {
   PRIMARY_ADMIN_EMAIL,
   PRIMARY_ADMIN_NAME,
 } from '../data/nfcSeedData';
+import { SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import {
   AnalyticsScanEntry,
   isAdminUser,
@@ -745,15 +746,19 @@ export const nfcService = {
   // ---------------- PROFILES ----------------
 
   async getProfiles(userId?: string): Promise<NfcProfile[]> {
+    const filterVisible = (list: NfcProfile[]) =>
+      SHOW_URBAN_BEAST_BD ? list : list.filter((p) => p.slug !== 'urban-beast-review');
+
     if (isSupabaseConfigured) {
       const data = await supabaseProfiles.getAll(userId);
       if (data.length > 0 || userId) {
         if (!userId) saveLocalProfiles(data);
-        return data;
+        return filterVisible(data);
       }
     }
     const local = loadLocalProfiles();
-    return userId ? local.filter((p) => p.user_id === userId) : local;
+    const scoped = userId ? local.filter((p) => p.user_id === userId) : local;
+    return filterVisible(scoped);
   },
 
   /**
@@ -763,6 +768,10 @@ export const nfcService = {
   async getProfileBySlug(slug: string): Promise<NfcProfile | null> {
     const cleanSlug = slug.toLowerCase().trim();
     const candidateUid = sanitizeCardUid(slug);
+
+    if (!SHOW_URBAN_BEAST_BD && (cleanSlug === 'urban-beast-review' || candidateUid === 'HTC-STAND-3320')) {
+      return null;
+    }
 
     // Helper to resolve a matched NfcCard record into the appropriate public view state
     const resolveCardToPublicProfile = async (card: NfcCard): Promise<NfcProfile> => {

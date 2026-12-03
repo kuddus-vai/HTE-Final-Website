@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { SHOW_URBAN_BEAST_BD } from '../data/liveDemos';
 import { 
   Send, 
   Mic, 
@@ -67,7 +68,7 @@ export const LiveWhatsAppSandbox: React.FC<LiveWhatsAppSandboxProps> = ({ demoId
         type: 'logistics',
         title: 'Real-Time Dispatch Telemetry',
         details: [
-          { label: 'Merchant', value: 'Urban Beast Lifestyle (Mirpur)' },
+          { label: 'Merchant', value: SHOW_URBAN_BEAST_BD ? 'Urban Beast Lifestyle (Mirpur)' : 'One Outfit Lifestyle (Mirpur)' },
           { label: 'Recipient', value: 'Mahmudur Rahman (Uttara, Dhaka)' },
           { label: 'Current Hub', value: 'Savar Hub ➔ Uttara Branch' },
           { label: 'Status', value: 'Out for Delivery (Rider En-Route)', highlight: true },
@@ -111,7 +112,9 @@ export const LiveWhatsAppSandbox: React.FC<LiveWhatsAppSandboxProps> = ({ demoId
       id: 'eco-1',
       sender: 'bot',
       time: '11:20 AM',
-      text: '👋 Assalamu Alaikum! Welcome to *Urban Beast Storefront* (Powered by FlowPulse™ AI).\n\nAmi apnake product details, size chart, live stock, and delivery fee check korte instant help korte pari. Kivabe help korte pari?'
+      text: SHOW_URBAN_BEAST_BD
+        ? '👋 Assalamu Alaikum! Welcome to *Urban Beast Storefront* (Powered by FlowPulse™ AI).\n\nAmi apnake product details, size chart, live stock, and delivery fee check korte instant help korte pari. Kivabe help korte pari?'
+        : '👋 Assalamu Alaikum! Welcome to *One Outfit Storefront* (Powered by FlowPulse™ AI).\n\nAmi apnake product details, size chart, live stock, and delivery fee check korte instant help korte pari. Kivabe help korte pari?'
     },
     {
       id: 'eco-2',
@@ -171,7 +174,7 @@ export const LiveWhatsAppSandbox: React.FC<LiveWhatsAppSandboxProps> = ({ demoId
           { label: 'Order Code', value: '#ORD-8942' },
           { label: 'Merchant Wallet', value: '01996-921149 (Counter 1)' },
           { label: 'Payable Amount', value: '৳ 920 BDT', highlight: true },
-          { label: 'Instant Link', value: 'bkash.me/pay/urbanbeast-8942' }
+          { label: 'Instant Link', value: SHOW_URBAN_BEAST_BD ? 'bkash.me/pay/urbanbeast-8942' : 'bkash.me/pay/oneoutfit-8942' }
         ],
         actionButtons: [
           { label: '✅ Confirm TrxID Payment', prompt: 'TrxID 9K82JD01 payment done' }
@@ -317,7 +320,9 @@ export const LiveWhatsAppSandbox: React.FC<LiveWhatsAppSandboxProps> = ({ demoId
             id: 'bot-' + Date.now(),
             sender: 'bot',
             time: timeStr,
-            text: '⚡ *Instant bKash Checkout:*\n\n📦 *Order Code:* #ORD-8942 (Size L)\n💰 *Offer Price:* ৳ 920 BDT (Saved ৳50!)\n📱 *Merchant bKash:* `01996-921149`\n🔗 Pay Link: `bkash.me/pay/urbanbeast-8942`\n\nPayment sesh hole TrxID ti ekhane pathan, automated invoice generate hoye jabe.'
+            text: SHOW_URBAN_BEAST_BD
+              ? '⚡ *Instant bKash Checkout:*\n\n📦 *Order Code:* #ORD-8942 (Size L)\n💰 *Offer Price:* ৳ 920 BDT (Saved ৳50!)\n📱 *Merchant bKash:* `01996-921149`\n🔗 Pay Link: `bkash.me/pay/urbanbeast-8942`\n\nPayment sesh hole TrxID ti ekhane pathan, automated invoice generate hoye jabe.'
+              : '⚡ *Instant bKash Checkout:*\n\n📦 *Order Code:* #ORD-8942 (Size L)\n💰 *Offer Price:* ৳ 920 BDT (Saved ৳50!)\n📱 *Merchant bKash:* `01996-921149`\n🔗 Pay Link: `bkash.me/pay/oneoutfit-8942`\n\nPayment sesh hole TrxID ti ekhane pathan, automated invoice generate hoye jabe.'
           };
         } else if (lower.includes('trx') || lower.includes('done') || lower.includes('confirm') || lower.includes('9k82jd01')) {
           botResponse = {
